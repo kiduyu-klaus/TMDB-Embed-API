@@ -31,6 +31,7 @@
   <div class="nav-sep" role="separator" aria-hidden="true"></div>
   <button class="btn nav-item" data-target="panel-status">Server Status</button>
     <button class="btn nav-item" data-target="panel-logs">Logs</button>
+    <button class="btn nav-item" data-target="panel-endpoints"><i class="bi bi-braces" aria-hidden="true"></i><span>Endpoints</span></button>
     <button class="btn nav-item" data-target="panel-provider-map">Provider Map</button>
     <button class="btn nav-item" data-target="panel-core">Core</button>
     <button class="btn nav-item" data-target="panel-quality">Quality / Filters</button>
@@ -99,6 +100,34 @@
           </div>
         </div>
         
+      </section>
+      <section id="panel-endpoints" class="panel">
+        <div class="endpoints-header">
+          <div class="endpoints-heading">
+            <span class="endpoints-heading__icon" aria-hidden="true"><i class="bi bi-braces"></i></span>
+            <div>
+              <p class="endpoints-eyebrow">API reference</p>
+              <h1>Endpoints</h1>
+            </div>
+          </div>
+          <button class="btn btn-outline-primary endpoints-refresh" id="refreshEndpointsBtn" type="button">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>Refresh</span>
+          </button>
+        </div>
+        <p class="endpoints-description">Public and administrator routes exposed by the current server instance.</p>
+        <div class="endpoints-toolbar">
+          <label class="endpoints-search" for="endpointSearch">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="endpointSearch" type="search" placeholder="Search endpoints" autocomplete="off" />
+          </label>
+          <span id="endpointCount" class="endpoints-count" aria-live="polite">Loading...</span>
+        </div>
+        <div id="endpointsList" class="endpoints-list" aria-live="polite">
+          <div class="endpoint-card endpoint-card--loading">
+            <span class="endpoint-skeleton endpoint-skeleton--method"></span>
+            <span class="endpoint-skeleton endpoint-skeleton--path"></span>
+          </div>
+        </div>
       </section>
       <section id="panel-core" class="panel">
         <h1>Core Settings</h1>
@@ -672,20 +701,42 @@
         <pre id="overrideCfg">(none)</pre>
       </section>
       <section id="panel-provider-map" class="panel">
-        <h1>Provider Map</h1>
-        <p class="pmap-intro">Decides which providers answer a request.
-          <strong>Movies</strong> resolves movies only, <strong>Tv</strong> resolves series only,
-          <strong>movies_tv</strong> resolves both, and <strong>Anime</strong> resolves anime.
-          A provider can hold more than one category, so a dual source such as MovieBox is mapped to
-          <em>movies_tv</em> and <em>Anime</em>. The map is saved to the override file and applied immediately —
-          no restart needed.</p>
-        <div class="d-flex flex-wrap align-items-center gap-2" style="margin-bottom:1rem;">
-          <button class="btn btn-outline-primary" id="providerMapRefreshBtn" type="button">Reload map</button>
-          <button class="btn btn-outline-primary" id="providerMapResetBtn" type="button">Reset to defaults</button>
-          <button class="btn primary" id="providerMapSaveBtn" type="button">Save Provider Map</button>
-          <span id="providerMapStatus" class="status" aria-live="polite"></span>
+        <div class="pmap-header">
+          <div class="pmap-heading">
+            <span class="pmap-heading__icon" aria-hidden="true"><i class="bi bi-diagram-3"></i></span>
+            <div>
+              <p class="pmap-eyebrow">Request routing</p>
+              <h1>Provider Map</h1>
+            </div>
+          </div>
+          <span id="providerMapStatus" class="pmap-status" role="status" aria-live="polite"></span>
         </div>
-        <p class="pmap-summary" id="providerMapSummary"></p>
+
+        <div class="pmap-intro-card">
+          <span class="pmap-intro-card__icon" aria-hidden="true"><i class="bi bi-info-circle"></i></span>
+          <p>Choose which media categories each provider can serve. <strong>Movies</strong> and <strong>Tv</strong> are mutually exclusive; <strong>Anime</strong> can be combined with any Movies/Tv option.</p>
+          <span class="pmap-live-badge"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Applied live</span>
+        </div>
+
+        <div class="pmap-toolbar">
+          <label class="pmap-search" for="providerMapSearch">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="providerMapSearch" type="search" placeholder="Search providers" autocomplete="off" />
+          </label>
+          <div class="pmap-actions">
+            <button class="btn btn-outline-primary pmap-action" id="providerMapRefreshBtn" type="button" title="Reload provider map">
+              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>Reload</span>
+            </button>
+            <button class="btn btn-outline-primary pmap-action" id="providerMapResetBtn" type="button" title="Reset provider map to defaults">
+              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Reset</span>
+            </button>
+            <button class="btn primary pmap-action pmap-save" id="providerMapSaveBtn" type="button">
+              <i class="bi bi-check2-circle" aria-hidden="true"></i><span>Save changes</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pmap-summary" id="providerMapSummary"></div>
         <div id="providerMapList" class="provider-map" aria-live="polite"></div>
       </section>
       <section id="panel-logs" class="panel">

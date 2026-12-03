@@ -45,8 +45,20 @@
   function setStatus(message, isError) {
     var node = el('providerMapStatus');
     if (!node) return;
+    clearNode(node);
     node.textContent = message || '';
-    node.style.color = isError ? 'var(--danger)' : '';
+    node.classList.toggle('pmap-status--error', !!isError);
+    node.classList.toggle('pmap-status--success', !isError && !!message);
+    if (message) {
+      node.prepend(statusIcon(isError ? 'bi-exclamation-circle' : 'bi-check-circle'));
+    }
+  }
+
+  function statusIcon(iconClass) {
+    var icon = document.createElement('i');
+    icon.className = 'bi ' + iconClass;
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
   }
 
   function clearNode(node) {
@@ -59,14 +71,20 @@
     clearNode(list);
     var box = document.createElement('div');
     box.className = 'pmap-error';
+    var icon = statusIcon('bi-exclamation-triangle');
+    icon.className += ' pmap-error__icon';
+    box.appendChild(icon);
     var text = document.createElement('span');
     text.textContent = message;
     box.appendChild(text);
     if (retry) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'btn btn-outline-primary pmap-retry';
-      btn.textContent = 'Retry';
+      btn.className = 'btn btn-outline-primary pmap-action pmap-retry';
+      btn.appendChild(statusIcon('bi-arrow-clockwise'));
+      var label = document.createElement('span');
+      label.textContent = 'Retry';
+      btn.appendChild(label);
       btn.addEventListener('click', function () { load(); });
       box.appendChild(btn);
     }
@@ -82,8 +100,19 @@
       var key = (map[name] || []).join(' + ') || '(none)';
       counts[key] = (counts[key] || 0) + 1;
     });
-    var parts = Object.keys(counts).map(function (k) { return k + ': ' + counts[k]; });
-    summary.textContent = names.length + ' providers · ' + parts.join(' · ');
+    clearNode(summary);
+    var providerStat = document.createElement('span');
+    providerStat.className = 'pmap-summary__stat';
+    providerStat.appendChild(statusIcon('bi-collection'));
+    providerStat.appendChild(document.createTextNode(names.length + ' providers'));
+    summary.appendChild(providerStat);
+    Object.keys(counts).forEach(function (key) {
+      var stat = document.createElement('span');
+      stat.className = 'pmap-summary__stat';
+      stat.appendChild(statusIcon(key === 'Anime' ? 'bi-stars' : 'bi-tags'));
+      stat.appendChild(document.createTextNode(key + ': ' + counts[key]));
+      summary.appendChild(stat);
+    });
   }
 
   function buildRow(name, categories) {
@@ -94,24 +123,53 @@
     row.className = 'pmap-row';
     row.setAttribute('data-provider', name);
 
-    var label = document.createElement('span');
-    label.className = 'pmap-name';
-    label.textContent = name;
-    row.appendChild(label);
+    var identity = document.createElement('div');
+    identity.className = 'pmap-provider';
+    var avatar = document.createElement('span');
+    avatar.className = 'pmap-provider__avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = name.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'P';
+    var label = document.createElement('div');
+    label.className = 'pmap-provider__copy';
+    var title = document.createElement('span');
+    title.className = 'pmap-name';
+    title.textContent = name;
+    var subtitle = document.createElement('span');
+    subtitle.className = 'pmap-provider__selected';
+    var selectedCount = (categories || []).length;
+    subtitle.textContent = selectedCount + ' category' + (selectedCount === 1 ? '' : 'ies');
+    label.appendChild(title);
+    label.appendChild(subtitle);
+    identity.appendChild(avatar);
+    identity.appendChild(label);
+    row.appendChild(identity);
 
     var tokens = document.createElement('div');
     tokens.className = 'pmap-tokens';
     TOKENS.forEach(function (token) {
       var wrap = document.createElement('label');
       wrap.className = 'pmap-check';
+      wrap.setAttribute('data-token', token);
       var box = document.createElement('input');
       box.type = 'checkbox';
       box.setAttribute('data-token', token);
       box.checked = !!selected[token];
+      var icon = statusIcon(
+        token === 'Movies' ? 'bi-camera-reels' :
+        token === 'Tv' ? 'bi-tv' :
+        token === 'movies_tv' ? 'bi-collection-play' : 'bi-stars'
+      );
+      icon.className += ' pmap-check__icon';
+      var textWrap = document.createElement('span');
+      textWrap.className = 'pmap-check__copy';
       var text = document.createElement('span');
+      text.className = 'pmap-check__label';
       text.textContent = token;
+      textWrap.appendChild(text);
       wrap.appendChild(box);
-      wrap.appendChild(text);
+      wrap.appendChild(icon);
+      wrap.appendChild(textWrap);
+      wrap.classList.toggle('pmap-check--active', box.checked);
       tokens.appendChild(wrap);
     });
     row.appendChild(tokens);
@@ -125,7 +183,9 @@
     clearNode(list);
     var names = Object.keys(map || {}).sort();
     names.forEach(function (name) {
-      list.appendChild(buildRow(name, map[name]));
+      var row = buildRow(name, map[name]);
+      row.classList.toggle('pmap-row--configured', (map[name] || []).length > 0);
+      list.appendChild(row);
     });
     renderSummary(map);
   }
@@ -151,14 +211,51 @@
     list.dataset.bound = '1';
     list.addEventListener('change', function (ev) {
       var cb = ev.target;
-      if (!cb || cb.type !== 'checkbox' || !cb.checked) return;
-      if (cb.dataset.token === 'Anime') return;
+      if (!cb || cb.type !== 'checkbox') return;
       var row = cb.closest ? cb.closest('.pmap-row') : null;
       if (!row) return;
-      Array.prototype.forEach.call(row.querySelectorAll('input[type="checkbox"]'), function (other) {
-        if (other === cb || other.dataset.token === 'Anime') return;
-        other.checked = false;
+      if (cb.checked && cb.dataset.token !== 'Anime') {
+        Array.prototype.forEach.call(row.querySelectorAll('input[type="checkbox"]'), function (other) {
+          if (other === cb || other.dataset.token === 'Anime') return;
+          other.checked = false;
+          var otherWrap = other.closest ? other.closest('.pmap-check') : null;
+          if (otherWrap) otherWrap.classList.remove('pmap-check--active');
+        });
+      }
+      var wrap = cb.closest ? cb.closest('.pmap-check') : null;
+      if (wrap) wrap.classList.toggle('pmap-check--active', cb.checked);
+      var count = row.querySelectorAll('input[type="checkbox"]:checked').length;
+      var subtitle = row.querySelector('.pmap-provider__selected');
+      if (subtitle) subtitle.textContent = count + ' category' + (count === 1 ? '' : 'ies');
+      row.classList.toggle('pmap-row--configured', count > 0);
+    });
+  }
+
+  function bindSearch() {
+    var search = el('providerMapSearch');
+    if (!search || search.dataset.bound === '1') return;
+    search.dataset.bound = '1';
+    search.addEventListener('input', function () {
+      var query = search.value.trim().toLowerCase();
+      var list = el('providerMapList');
+      if (!list) return;
+      var visible = 0;
+      Array.prototype.forEach.call(list.querySelectorAll('.pmap-row[data-provider]'), function (row) {
+        var match = row.dataset.provider.toLowerCase().includes(query);
+        row.hidden = !match;
+        if (match) visible++;
       });
+      var summary = el('providerMapSummary');
+      if (summary) summary.classList.toggle('pmap-summary--filtered', !!query);
+      var countNode = summary && summary.querySelector('.pmap-summary__stat');
+      if (countNode && countNode.__providerCount === undefined) {
+        countNode.__providerCount = countNode.textContent;
+      }
+      if (countNode) {
+        countNode.textContent = query
+          ? visible + ' of ' + (countNode.__providerCount || '').replace(/ providers$/, '') + ' providers'
+          : countNode.__providerCount || countNode.textContent;
+      }
     });
   }
 
@@ -168,10 +265,20 @@
     var list = el('providerMapList');
     if (list) {
       clearNode(list);
-      var loadingRow = document.createElement('div');
-      loadingRow.className = 'pmap-row';
-      loadingRow.textContent = 'Loading…';
-      list.appendChild(loadingRow);
+      for (var i = 0; i < 6; i++) {
+        var skeleton = document.createElement('div');
+        skeleton.className = 'pmap-row pmap-row--loading';
+        var avatar = document.createElement('span');
+        avatar.className = 'pmap-skeleton pmap-skeleton--avatar';
+        var copy = document.createElement('span');
+        copy.className = 'pmap-skeleton pmap-skeleton--copy';
+        var chips = document.createElement('span');
+        chips.className = 'pmap-skeleton pmap-skeleton--chips';
+        skeleton.appendChild(avatar);
+        skeleton.appendChild(copy);
+        skeleton.appendChild(chips);
+        list.appendChild(skeleton);
+      }
     }
     return fetch(U('/api/provider-map'), { cache: 'no-store' })
       .then(function (r) {
@@ -244,6 +351,7 @@
   };
 
   function wire() {
+    bindSearch();
     var refresh = el('providerMapRefreshBtn');
     if (refresh) refresh.addEventListener('click', function () { load(); });
     var resetBtn = el('providerMapResetBtn');

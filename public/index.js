@@ -1320,11 +1320,128 @@ function initTheme(){
 function toggleTheme(){
 	setTheme(document.documentElement.dataset.theme === 'dark' ? 'light':'dark');
 }
+
+let endpointsLoading = false;
+async function loadEndpoints(){
+	if(endpointsLoading) return;
+	const list = document.getElementById('endpointsList');
+	const count = document.getElementById('endpointCount');
+	if(!list) return;
+	endpointsLoading = true;
+	list.replaceChildren();
+	for(let i=0;i<5;i++){
+		const loading = document.createElement('div');
+		loading.className='endpoint-card endpoint-card--loading';
+		const method = document.createElement('span');
+		method.className='endpoint-skeleton endpoint-skeleton--method';
+		const path = document.createElement('span');
+		path.className='endpoint-skeleton endpoint-skeleton--path';
+		loading.append(method,path);
+		list.appendChild(loading);
+	}
+	if(count) count.textContent='Loading endpoints...';
+	try{
+		const response=await fetch(U('/api/status'), {cache:'no-store'});
+		if(!response.ok) throw new Error(`HTTP ${response.status}`);
+		const data=await response.json();
+		if(!data.success) throw new Error(data.error || 'Status error');
+		renderEndpoints(data.endpoints || []);
+	}catch(error){
+		list.replaceChildren();
+		const failure=document.createElement('div');
+		failure.className='endpoints-error';
+		failure.append(document.createTextNode(`Failed to load endpoints: ${error.message}`));
+		list.appendChild(failure);
+		if(count) count.textContent='Unavailable';
+	}finally{
+		endpointsLoading=false;
+	}
+}
+
+function renderEndpoints(endpoints){
+	const list=document.getElementById('endpointsList');
+	const count=document.getElementById('endpointCount');
+	const search=document.getElementById('endpointSearch');
+	const refresh=document.getElementById('refreshEndpointsBtn');
+	if(!list) return;
+	if(refresh && refresh.dataset.bound !== '1'){
+		refresh.dataset.bound='1';
+		refresh.addEventListener('click',loadEndpoints);
+	}
+	list.replaceChildren();
+	endpoints.forEach(entry=>{
+		const match=String(entry).match(/^([A-Z]+)\s+(.+)$/);
+		const method=match ? match[1] : 'GET';
+		const path=match ? match[2] : String(entry);
+		const routePath=path.replace(/\s*\([^)]*\)\s*$/,'').trim();
+		const card=document.createElement('article');
+		card.className='endpoint-card';
+		card.dataset.search=entry.toLowerCase();
+
+		const methodBadge=document.createElement('span');
+		methodBadge.className=`endpoint-method endpoint-method--${method.toLowerCase()}`;
+		methodBadge.textContent=method;
+
+		const pathText=document.createElement('code');
+		pathText.className='endpoint-path';
+		pathText.textContent=path;
+
+		const copy=document.createElement('button');
+		copy.type='button';
+		copy.className='endpoint-copy';
+		copy.title=`Copy ${method} ${path}`;
+		copy.setAttribute('aria-label',`Copy ${method} ${path}`);
+		const copyIcon=document.createElement('i');
+		copyIcon.className='bi bi-copy';
+		copyIcon.setAttribute('aria-hidden','true');
+		copy.appendChild(copyIcon);
+		copy.addEventListener('click',async()=>{
+			try{
+				await navigator.clipboard.writeText(`${method} ${path}`);
+				copy.className='endpoint-copy endpoint-copy--done';
+				copyIcon.className='bi bi-check2';
+				setTimeout(()=>{copy.className='endpoint-copy';copyIcon.className='bi bi-copy';},1200);
+			}catch{}
+		});
+
+		const actions=document.createElement('div');
+		actions.className='endpoint-actions';
+		const open=document.createElement('a');
+		open.className='endpoint-open';
+		open.href=U(routePath);
+		open.target='_blank';
+		open.rel='noopener noreferrer';
+		open.title=`Open ${method} ${routePath} in a new tab (the browser sends GET)`;
+		open.setAttribute('aria-label',`Open ${method} ${routePath} route in a new tab`);
+		const openIcon=document.createElement('i');
+		openIcon.className='bi bi-box-arrow-up-right';
+		openIcon.setAttribute('aria-hidden','true');
+		open.appendChild(openIcon);
+		actions.append(copy,open);
+		card.append(methodBadge,pathText,actions);
+		list.appendChild(card);
+	});
+	if(count) count.textContent=`${endpoints.length} endpoint${endpoints.length===1?'':'s'}`;
+	if(search && search.dataset.bound !== '1'){
+		search.dataset.bound='1';
+		search.addEventListener('input',()=>{
+			const query=search.value.trim().toLowerCase();
+			let visible=0;
+			list.querySelectorAll('.endpoint-card:not(.endpoint-card--loading)').forEach(card=>{
+				const match=card.dataset.search.includes(query);
+				card.hidden=!match;
+				if(match) visible++;
+			});
+			if(count) count.textContent=query ? `${visible} matching endpoint${visible===1?'':'s'}` : `${endpoints.length} endpoint${endpoints.length===1?'':'s'}`;
+		});
+	}
+}
 function navTo(id){
 document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active', p.id===id));
 document.querySelectorAll('.nav-item').forEach(a=>a.classList.toggle('active', a.dataset.target===id));
 if(history.replaceState) history.replaceState(null,'', '#'+id);
 if(id==='panel-status') loadServerStatus();
+if(id==='panel-endpoints') loadEndpoints();
 if(id==='panel-provider-map' && window.__providerMap) window.__providerMap.load();
 if(id==='panel-logs') startConsoleLogPolling();
 else stopConsoleLogPolling();
