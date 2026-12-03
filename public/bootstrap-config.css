@@ -636,7 +636,7 @@
   .config-page .status-grid { gap:16px; }
 }
 @media(max-width:600px) {
-  .config-page .panels { padding:76px 16px 154px; }
+  .config-page .panels { padding:76px 16px calc(190px + env(safe-area-inset-bottom)); }
   .config-page .panel h1 { gap:10px; margin-bottom:18px; }
   .config-page .panel-title-icon { flex-basis:38px; width:38px; height:38px; border-radius:12px; font-size:1rem; }
   .config-page .panel h1 .btn { width:auto; min-height:42px; margin-left:auto !important; }
@@ -645,7 +645,7 @@
   .config-page .status-block { padding:16px; }
   .config-page .status-pre { max-height:220px; }
   .config-page .actions-bar {
-    display:grid;
+    display:grid !important;
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:8px;
     padding:10px 14px max(10px,env(safe-area-inset-bottom));

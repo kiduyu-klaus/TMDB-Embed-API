@@ -792,7 +792,7 @@ pre { border-radius:12px; font-size:.8rem; line-height:1.7; }
   #panel-endpoints .endpoints-refresh { width:44px; padding:0; }
   #panel-endpoints .endpoints-refresh span { display:none; }
   #panel-endpoints .endpoints-toolbar { align-items:stretch; flex-direction:column; }
-  #panel-endpoints .endpoints-search { max-width:none; width:100%; }
+  #panel-endpoints .endpoints-search { flex:0 1 auto; max-width:none; width:100%; min-height:44px; }
   #panel-endpoints .endpoints-count { margin:0 4px; }
   #panel-endpoints .endpoint-card { grid-template-columns:68px minmax(0,1fr) 92px; }
   #panel-endpoints .endpoint-card--loading { grid-template-columns:68px minmax(0,1fr); }
