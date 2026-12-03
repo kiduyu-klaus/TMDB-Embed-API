@@ -1,9 +1,25 @@
-require('dotenv').config();
+const path = require('path');
+const fsSync = require('fs');
+
+// Resolve .env relative to the project root instead of the process working
+// directory. A server started from any other directory would otherwise
+// silently lose TMDB_API_KEY and every lookup would fail with a 401.
+const dotenvCandidates = [
+    path.join(__dirname, '..', '.env'),
+    path.join(__dirname, '.env'),
+    path.resolve(process.cwd(), '.env'),
+];
+const dotenvFile = dotenvCandidates.find((p) => fsSync.existsSync(p));
+if (dotenvFile) {
+    require('dotenv').config({ path: dotenvFile });
+    console.log(`Loaded env file: ${dotenvFile}`);
+} else {
+    require('dotenv').config();
+}
 console.log(`Current DISABLE_CACHE value: '${process.env.DISABLE_CACHE}' (Type: ${typeof process.env.DISABLE_CACHE})`);
 const axios = require('axios').create({ timeout: 30000 });
 const cheerio = require('cheerio');
 const fs = require('fs').promises;
-const path = require('path');
 const crypto = require('crypto');
 // Redis removed: all caching now uses filesystem only.
 
@@ -20,6 +36,16 @@ global.currentRequestRegionPreference = null;
 // Add a global variable to track region availability
 global.regionAvailabilityStatus = {};
 const US_FALLBACK_REGIONS = ['USA7', 'USA6', 'USA5']; // Prioritized US regions for fallback
+
+// Callers build the Cookie header themselves as `ui=<value>`, so the raw
+// value must not already carry the `ui=` prefix - otherwise the header ends up
+// as `ui=ui=<token>` and every authenticated FebBox call fails.
+const normalizeCookieValue = (value) => {
+    if (value == null) return '';
+    const raw = String(value).trim();
+    if (!raw) return '';
+    return raw.startsWith('ui=') ? raw.slice(3) : raw;
+};
 
 // Modify the getCookieForRequest function to handle region fallbacks
 // Quota-aware cookie selection: if global.currentRequestConfig.cookies exists (array),
@@ -64,7 +90,7 @@ const getCookieForRequest = async (regionPreference = null, userCookie = null) =
             if (array.length > 0) {
                 // Strip 'ui=' prefix if present â€” callers always prepend 'ui=' themselves
                 const raw = array[0];
-                baseCookieToUse = raw.startsWith('ui=') ? raw.slice(3) : raw;
+                baseCookieToUse = normalizeCookieValue(raw);
             }
         } catch (e) {
             console.warn(`[CookieManager] Cookie array selection error: ${e.message}`);
@@ -80,12 +106,12 @@ const getCookieForRequest = async (regionPreference = null, userCookie = null) =
         // 1. Prioritize user-supplied cookie passed directly to this function
         if (userCookie) {
             console.log('[CookieManager] Using user-supplied cookie passed to function for this cycle.');
-            baseCookieToUse = userCookie;
+            baseCookieToUse = normalizeCookieValue(userCookie);
         }
         // 2. Prioritize user-supplied cookie from global (fallback for backward compatibility)
         else if (global.currentRequestUserCookie) {
             console.log('[CookieManager] Using user-supplied cookie from global state (legacy mode) for this cycle.');
-            baseCookieToUse = global.currentRequestUserCookie;
+            baseCookieToUse = normalizeCookieValue(global.currentRequestUserCookie);
         }
         // No file-based fallback rotation (env-only)
         else {
@@ -1886,6 +1912,119 @@ const convertImdbToTmdb = async (imdbId, regionPreference = null, expectedType =
 };
 
 // Public API: fetch streams by TMDB reference
+// ---------------------------------------------------------------------------
+// Cloudflare-proof discovery.
+//
+// showbox.media sits behind a Cloudflare "Just a moment..." challenge that
+// rejects server-side requests with HTTP 403, so the page-scraping route in
+// getShowboxUrlFromTmdbInfo cannot complete from a datacenter IP. The
+// id-mapping proxy answers the same question (TMDB id -> FebBox mid) over
+// plain JSON, and FebBox exposes its own share-page API, so we can build the
+// same /share/<key> URL that the rest of this scraper already expects.
+// ---------------------------------------------------------------------------
+const SHOWBOX_ID_PROXY_BASE = process.env.SHOWBOX_ID_PROXY_BASE
+    || 'https://id-mapping-api-showbox-proxy.hf.space/api/media';
+
+/**
+ * Resolve a FebBox share link for a TMDB id without touching ShowBox pages.
+ * @returns {Promise<Array<{showbox_title:string, febbox_share_url:string, year:number|null}>>}
+ */
+const resolveFebboxShareInfosViaProxy = async (tmdbType, tmdbId, seasonNum = null, episodeNum = null, regionPreference = null, userCookie = null) => {
+    const proxyPath = (tmdbType === 'tv' && seasonNum != null && episodeNum != null)
+        ? `/tv/${tmdbId}/${seasonNum}/${episodeNum}`
+        : `/movie/${tmdbId}`;
+
+    // --- Step 1: TMDB id -> FebBox mid
+    let mid = null;
+    try {
+        console.log(`  [Proxy] Resolving TMDB ${tmdbType}/${tmdbId} -> FebBox mid via ${SHOWBOX_ID_PROXY_BASE}${proxyPath}`);
+        const token = normalizeCookieValue(userCookie || global.currentRequestUserCookie || '');
+        const proxyRes = await axios.get(`${SHOWBOX_ID_PROXY_BASE}${proxyPath}`, {
+            headers: {
+                'User-Agent': videoHeaders['User-Agent'],
+                'Accept': 'application/json',
+                ...(token ? { 'X-FebBox-Token': token } : {})
+            },
+            timeout: 30000,
+            validateStatus: () => true
+        });
+
+        if (proxyRes.status !== 200 || !proxyRes.data || proxyRes.data.success !== true) {
+            console.log(`  [Proxy] Mapping failed (status=${proxyRes.status}): ${JSON.stringify(proxyRes.data).slice(0, 200)}`);
+            return [];
+        }
+
+        mid = proxyRes.data.id || proxyRes.data.mid ||
+            (proxyRes.data.data && (proxyRes.data.data.id || proxyRes.data.data.mid));
+        if (!mid) {
+            console.log(`  [Proxy] Mapping returned no mid: ${JSON.stringify(proxyRes.data).slice(0, 200)}`);
+            return [];
+        }
+        console.log(`  [Proxy] FebBox mid = ${mid}`);
+    } catch (error) {
+        console.log(`  [Proxy] Mapping request failed: ${error.message}`);
+        return [];
+    }
+
+    // --- Step 2: FebBox mid -> public share page link
+    const boxType = tmdbType === 'tv' ? 2 : 1;
+    let shareLink = null;
+    try {
+        const cookieForRequest = await getCookieForRequest(regionPreference, userCookie);
+        const shareRes = await axios.get(
+            `https://www.febbox.com/mbp/to_share_page?box_type=${boxType}&mid=${mid}&json=1`,
+            {
+                headers: {
+                    'Cookie': `ui=${cookieForRequest}`,
+                    'User-Agent': videoHeaders['User-Agent'],
+                    'Accept': 'application/json',
+                    'Referer': 'https://www.febbox.com/'
+                },
+                timeout: 30000,
+                validateStatus: () => true
+            }
+        );
+
+        const shareData = shareRes.data && shareRes.data.data;
+        shareLink = shareData && (shareData.share_link || shareData.shareLink);
+        if (shareRes.status !== 200 || !shareLink) {
+            console.log(`  [Proxy] Share page lookup failed (status=${shareRes.status})`);
+            return [];
+        }
+        console.log(`  [Proxy] FebBox share link: ${shareLink}`);
+    } catch (error) {
+        console.log(`  [Proxy] Share page request failed: ${error.message}`);
+        return [];
+    }
+
+    // --- Step 3: title/year for the stream labels (cosmetic, best effort)
+    let title = `TMDB ${tmdbId}`;
+    let year = null;
+    try {
+        const TMDB_API_KEY = obtainTmdbKey();
+        const tmdbRes = await axios.get(`${TMDB_BASE_URL}/${tmdbType}/${tmdbId}?api_key=${TMDB_API_KEY}`, {
+            timeout: 30000,
+            validateStatus: () => true
+        });
+        if (tmdbRes.status === 200 && tmdbRes.data) {
+            title = tmdbType === 'tv' ? tmdbRes.data.name : tmdbRes.data.title;
+            const dateStr = tmdbType === 'tv' ? tmdbRes.data.first_air_date : tmdbRes.data.release_date;
+            year = dateStr ? parseInt(String(dateStr).split('-')[0], 10) : null;
+        }
+    } catch (e) {
+        console.log(`  [Proxy] TMDB title lookup failed (non-fatal): ${e.message}`);
+    }
+
+    return [{
+        showbox_title: title,
+        febbox_share_url: shareLink,
+        showbox_content_id: String(mid),
+        showbox_content_type: String(boxType),
+        year: year,
+        discovery: 'id-mapping-proxy'
+    }];
+};
+
 const getStreamsFromTmdbId = async (tmdbType, tmdbId, seasonNum = null, episodeNum = null, regionPreference = null, userCookie = null) => {
     const mainTimerLabel = `getStreamsFromTmdbId_total_${tmdbType}_${tmdbId}` + (seasonNum ? `_s${seasonNum}` : '') + (episodeNum ? `_e${episodeNum}` : '');
     console.time(mainTimerLabel);
@@ -1937,33 +2076,40 @@ const getStreamsFromTmdbId = async (tmdbType, tmdbId, seasonNum = null, episodeN
     console.log(`[Fallback] Using FebBox/ShowBox method`);
     const tmdbInfo = await getShowboxUrlFromTmdbInfo(tmdbType, tmdbId, regionPreference);
 
-    // Then, get the ShowBox URL from TMDB ID
-    if (!tmdbInfo || !tmdbInfo.showboxUrl) {
-        console.log(`Could not construct ShowBox URL for TMDB ${tmdbType}/${tmdbId}`);
-        console.timeEnd(mainTimerLabel);
-        return [];
-    }
-    const showboxUrl = tmdbInfo.showboxUrl;
-    const mediaYear = tmdbInfo.year; // Year from TMDB
+    const showboxUrl = (tmdbInfo && tmdbInfo.showboxUrl) ? tmdbInfo.showboxUrl : null;
+    const mediaYear = tmdbInfo ? tmdbInfo.year : null; // Year from TMDB
 
     // Check if we have cached FebBox share links to avoid redundant ShowBox requests
-    let febboxShareInfos = tmdbInfo.febboxShareInfos;
+    let febboxShareInfos = tmdbInfo ? tmdbInfo.febboxShareInfos : null;
 
     if (!febboxShareInfos) {
-        // Only make ShowBox request if FebBox links are not cached
-        console.log(`No cached FebBox links found, extracting from ShowBox: ${showboxUrl}`);
-        const showboxScraper = new ShowBoxScraper(regionPreference, userCookie);
-        febboxShareInfos = await showboxScraper.extractFebboxShareLinks(showboxUrl);
+        if (showboxUrl) {
+            // Only make ShowBox request if FebBox links are not cached
+            console.log(`No cached FebBox links found, extracting from ShowBox: ${showboxUrl}`);
+            const showboxScraper = new ShowBoxScraper(regionPreference, userCookie);
+            febboxShareInfos = await showboxScraper.extractFebboxShareLinks(showboxUrl);
+        } else {
+            console.log(`Could not construct ShowBox URL for TMDB ${tmdbType}/${tmdbId}`);
+        }
 
         if (!febboxShareInfos || febboxShareInfos.length === 0) {
-            console.log(`No FebBox share links found for ${showboxUrl}`);
+            // ShowBox pages are behind a Cloudflare challenge that blocks
+            // server-side requests, so fall back to the id-mapping proxy for
+            // the same TMDB -> FebBox mapping.
+            febboxShareInfos = await resolveFebboxShareInfosViaProxy(
+                tmdbType, tmdbId, seasonNum, episodeNum, regionPreference, userCookie
+            );
+        }
+
+        if (!febboxShareInfos || febboxShareInfos.length === 0) {
+            console.log(`No FebBox share links found for TMDB ${tmdbType}/${tmdbId}`);
             console.timeEnd(mainTimerLabel);
             return [];
         }
 
         // Update cache with FebBox share links to avoid future ShowBox requests
         if (process.env.DISABLE_CACHE !== 'true') {
-            const updatedTmdbInfo = { ...tmdbInfo, febboxShareInfos };
+            const updatedTmdbInfo = { ...(tmdbInfo || {}), febboxShareInfos };
             const urlCacheSubDir = 'showbox_final_url';
             const urlCacheKey = `v3_${tmdbType}_${tmdbId}.json`;
             await saveToCache(urlCacheKey, updatedTmdbInfo, urlCacheSubDir);
@@ -1979,8 +2125,10 @@ const getStreamsFromTmdbId = async (tmdbType, tmdbId, seasonNum = null, episodeN
         try {
             const febboxUrl = shareInfo.febbox_share_url;
             let baseStreamTitle = shareInfo.showbox_title || "Unknown Title";
-            if (tmdbType === 'movie' && mediaYear) {
-                baseStreamTitle = `${baseStreamTitle} (${mediaYear})`;
+            // The proxy route carries its own year; the ShowBox route uses the TMDB year.
+            const titleYear = (shareInfo.year != null) ? shareInfo.year : mediaYear;
+            if (tmdbType === 'movie' && titleYear) {
+                baseStreamTitle = `${baseStreamTitle} (${titleYear})`;
             }
 
             console.log(`Processing FebBox URL: ${febboxUrl} (${baseStreamTitle})`);
@@ -2081,7 +2229,12 @@ const getStreamsFromTmdbId = async (tmdbType, tmdbId, seasonNum = null, episodeN
         const NINE_GB_IN_BYTES = 9 * 1024 * 1024 * 1024;
         finalFilteredStreams = sortedStreams.filter(stream => {
             const sizeInBytes = parseSizeToBytes(stream.size);
-            if (sizeInBytes >= NINE_GB_IN_BYTES) {
+            // parseSizeToBytes() reports MAX_SAFE_INTEGER when the size is
+            // unknown - every HLS rendition ("Playlist (size N/A)") and every
+            // direct link whose HEAD request failed. Those are not oversized,
+            // they are unmeasured, so the cap must not discard them.
+            const sizeIsKnown = sizeInBytes < Number.MAX_SAFE_INTEGER;
+            if (sizeIsKnown && sizeInBytes >= NINE_GB_IN_BYTES) {
                 console.log(`[SizeLimit] Filtering out ShowBox stream due to size (${stream.size || 'Unknown size'}): ${stream.title}`);
                 return false;
             }
@@ -2601,6 +2754,15 @@ const parseQualityFromLabel = (label) => {
 
     const labelLower = String(label).toLowerCase();
 
+    // FebBox also serves an "AUTO" rendition: the adaptive HLS master
+    // playlist that negotiates quality at playback time. It is a delivery
+    // mode, not a resolution, so it needs its own label - falling through to
+    // ORG made the adaptive stream indistinguishable from the original file.
+    // Exact match only, so a label that also carries a resolution still wins.
+    if (labelLower === 'auto' || labelLower === 'adaptive') {
+        return "Auto";
+    }
+
     if (labelLower.includes('1080p') || labelLower.includes('1080')) {
         return "1080p";
     } else if (labelLower.includes('720p') || labelLower.includes('720')) {
@@ -2692,11 +2854,12 @@ const sortStreamsByQuality = (streams) => {
     // Quality ranking for output ordering
     const qualityOrder = {
         "ORG": 1,     // ORG will show at the top (since it's at the bottom of the list)
-        "2160p": 2,
-        "1080p": 3,
-        "720p": 4,
-        "480p": 5,
-        "360p": 6     // 360p will show at the bottom
+        "Auto": 2,    // adaptive HLS master playlist (FebBox "AUTO")
+        "2160p": 3,
+        "1080p": 4,
+        "720p": 5,
+        "480p": 6,
+        "360p": 7     // 360p will show at the bottom
     };
 
     // Provider priority ordering (lower number = higher priority)
@@ -2746,7 +2909,10 @@ ensureCacheDir(CACHE_DIR).catch(console.error);
 // No-op now: runtime only uses user-supplied cookies from config/override.
 
 // PStream API Configuration
-const PSTREAM_API_BASE_URL = 'https://fed-api.pstream.mov';
+// The upstream host is overridable because the default below no longer
+// resolves (ENOTFOUND), which makes every PStream lookup fail and push all
+// traffic onto the FebBox fallback.
+const PSTREAM_API_BASE_URL = process.env.PSTREAM_API_BASE_URL || 'https://fed-api.pstream.mov';
 const PSTREAM_ACCEPT_HEADER = 'pstream.org';
 
 // Region mapping for PStream API (FebBox regions -> PStream regions)
