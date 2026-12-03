@@ -963,6 +963,7 @@ document.addEventListener('click',(e)=>{
 });
 document.addEventListener('change',(e)=>{
 	if (e.target.id === 'providerCheckType') applyProviderCheckMode();
+	if (e.target.id === 'hideDisabledStatusProviders') applyStatusProviderFilter();
 });
 document.addEventListener('keydown',(e)=>{ if(e.key==='Enter' && e.target.id==='streamTokenInput'){ e.preventDefault(); updateStreamToken(); }});
 
@@ -1440,6 +1441,7 @@ function navTo(id){
 document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active', p.id===id));
 document.querySelectorAll('.nav-item').forEach(a=>a.classList.toggle('active', a.dataset.target===id));
 if(history.replaceState) history.replaceState(null,'', '#'+id);
+if(window.matchMedia('(max-width: 880px)').matches) toggleSidebar(false);
 if(id==='panel-status') loadServerStatus();
 if(id==='panel-endpoints') loadEndpoints();
 if(id==='panel-provider-map' && window.__providerMap) window.__providerMap.load();
@@ -1475,20 +1477,94 @@ async function verifySession(){
 	} catch { location.replace(U('/?expired=1')); }
 }
 
+function formatStatusDuration(seconds){
+	const total=Math.max(0,Math.floor(Number(seconds)||0));
+	const days=Math.floor(total/86400);
+	const hours=Math.floor((total%86400)/3600);
+	const minutes=Math.floor((total%3600)/60);
+	if(days) return `${days}d ${hours}h`;
+	if(hours) return `${hours}h ${minutes}m`;
+	return `${minutes}m`;
+}
+
+function renderStatusMetrics(metrics){
+	const container=document.getElementById('statusMetrics');
+	if(!container) return;
+	const number=value=>Number(value||0).toLocaleString();
+	const calls=metrics.providerCalls && typeof metrics.providerCalls==='object' ? metrics.providerCalls : {};
+	const totalCalls=Object.values(calls).reduce((sum,value)=>sum+(Number(value)||0),0);
+	const activeProviders=Object.keys(calls).length;
+	const lastRequest=metrics.lastRequestAt ? new Date(metrics.lastRequestAt) : null;
+	const lastRequestText=lastRequest && !Number.isNaN(lastRequest.getTime())
+		? lastRequest.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})
+		: 'No requests yet';
+	const items=[
+		{icon:'bi-clock-history',label:'Uptime',value:formatStatusDuration(metrics.uptimeSeconds),detail:'Since server start'},
+		{icon:'bi-activity',label:'Total requests',value:number(metrics.requestsTotal),detail:'All API requests'},
+		{icon:'bi-play-circle',label:'Stream requests',value:number(metrics.streamRequests),detail:'Stream lookups'},
+		{icon:'bi-diagram-3',label:'Provider calls',value:number(totalCalls),detail:`Across ${number(activeProviders)} providers`},
+		{icon:'bi-collection-play',label:'Streams returned',value:number(metrics.streamsReturned),detail:'Collected stream sources'},
+		{icon:'bi-link-45deg',label:'TMDB lookups',value:number(metrics.tmdbToImdbLookups),detail:'TMDB to IMDb resolutions'},
+		{icon:'bi-memory',label:'Memory',value:`${number(metrics.memoryMB)} MB`,detail:'Current process usage'},
+		{icon:'bi-clock',label:'Last request',value:lastRequestText,detail:'Most recent API activity'}
+	];
+	container.replaceChildren();
+	items.forEach(item=>{
+		const card=document.createElement('article');
+		card.className='status-metric';
+		const iconWrap=document.createElement('span');
+		iconWrap.className='status-metric__icon';
+		const icon=document.createElement('i');
+		icon.className=`bi ${item.icon}`;
+		icon.setAttribute('aria-hidden','true');
+		iconWrap.appendChild(icon);
+		const label=document.createElement('span');
+		label.className='status-metric__label';
+		label.textContent=item.label;
+		const value=document.createElement('strong');
+		value.className='status-metric__value';
+		value.textContent=item.value;
+		const detail=document.createElement('span');
+		detail.className='status-metric__detail';
+		detail.textContent=item.detail;
+		card.append(iconWrap,label,value,detail);
+		container.appendChild(card);
+	});
+}
+
+function renderStatusMetricError(message){
+	const container=document.getElementById('statusMetrics');
+	if(!container) return;
+	container.replaceChildren();
+	const error=document.createElement('p');
+	error.className='status-metrics-error';
+	error.textContent=message;
+	container.appendChild(error);
+}
+
 async function loadServerStatus(){
 	const metricsEl = document.getElementById('statusMetrics');
-	const endpointsEl = document.getElementById('statusEndpoints');
 	const provEnhanced = document.getElementById('statusProvidersEnhanced');
 	if(!metricsEl) return;
-	metricsEl.textContent = 'Loading...';
-	if(endpointsEl) endpointsEl.textContent = 'Loading...';
+	metricsEl.replaceChildren();
+	for(let i=0;i<8;i++){
+		const skeleton=document.createElement('div');
+		skeleton.className='status-metric status-metric--loading';
+		metricsEl.appendChild(skeleton);
+	}
 	if(provEnhanced) provEnhanced.innerHTML = '<div class="prov-row">Loading...</div>';
 	try {
 		const r = await fetch(U('/api/status'));
 		if(!r.ok) throw new Error('Status fetch failed');
 		const j = await r.json();
 		if(!j.success) throw new Error('Status error');
-		metricsEl.textContent = JSON.stringify(j.metrics, null, 2);
+		renderStatusMetrics(j.metrics || {});
+		const providerTotal=document.getElementById('statusProviderTotal');
+		if(providerTotal){
+			const total=(j.providers || []).length;
+			const enabled=(j.providers || []).filter(provider=>provider.enabled).length;
+			providerTotal.textContent=`${enabled} of ${total} enabled`;
+		}
 		const checkTmdbEl = document.getElementById('providerCheckTmdbId');
 		if(checkTmdbEl) checkTmdbEl.value = j.providerCheckTmdbId || '278';
 		const typeEl = document.getElementById('providerCheckType');
@@ -1502,12 +1578,11 @@ async function loadServerStatus(){
 		if(typeof applyProviderCheckMode === 'function') applyProviderCheckMode();
 		const animeCheckTmdbEl = document.getElementById('animeProviderCheckTmdbId');
 		if(animeCheckTmdbEl && document.activeElement !== animeCheckTmdbEl) animeCheckTmdbEl.value = j.animeProviderCheckTmdbId || '1363974';
-		if(endpointsEl) endpointsEl.textContent = (j.endpoints||[]).join('\n');
 		if(provEnhanced){
 			provEnhanced.innerHTML = '';
 			const header = document.createElement('div');
 			header.className='prov-row header';
-			header.innerHTML = '<span>Name</span><span>Enabled</span><span>Cookie Req</span><span>Cookie OK</span><span>Functional</span><span>Notes</span>';
+			header.innerHTML = '<span>Provider</span><span>Enabled</span><span>Cookie</span><span>Cookie status</span><span>Check</span><span>Result</span>';
 			provEnhanced.appendChild(header);
 			j.providers.forEach(p=>{
 				const row = document.createElement('div');
@@ -1517,19 +1592,44 @@ async function loadServerStatus(){
 				row.dataset.serves = JSON.stringify(p.serves || [p.category || 'movies_tv']);
 				row.dataset.enabled = p.enabled ? '1' : '0';
 				row.innerHTML = `<strong>${p.name}</strong>`+
-					`<span class="badge ${p.enabled? 'ok':'off'}">${p.enabled? 'on':'off'}</span>`+
-					`<span class="badge ${p.cookieRequired? 'warn':'off'}">${p.cookieRequired? 'yes':'no'}</span>`+
-					`<span class="badge ${p.cookieOk? 'ok':'fail'}">${p.cookieOk? 'ok':'missing'}</span>`+
-					`<span class="badge" data-role="functional" title="Run provider checks first">?</span>`+
-					`<span class="notes" data-role="notes"></span>`;
+					`<span class="prov-cell" data-label="Enabled"><span class="badge ${p.enabled? 'ok':'off'}">${p.enabled? 'On':'Off'}</span></span>`+
+					`<span class="prov-cell" data-label="Cookie required"><span class="badge ${p.cookieRequired? 'warn':'off'}">${p.cookieRequired? 'Yes':'No'}</span></span>`+
+					`<span class="prov-cell" data-label="Cookie status"><span class="badge ${p.cookieOk? 'ok':'fail'}">${p.cookieOk? 'Ready':'Missing'}</span></span>`+
+					`<span class="prov-cell" data-label="Functional check"><span class="badge" data-role="functional" title="Run provider checks first">—</span></span>`+
+					`<span class="prov-cell notes" data-label="Result"><span data-role="notes"></span></span>`;
 				provEnhanced.appendChild(row);
 			});
+			applyStatusProviderFilter();
 		}
 	} catch(e){
-		metricsEl.textContent = 'Failed: '+e.message;
-		if(endpointsEl) endpointsEl.textContent = 'n/a';
+		renderStatusMetricError('Unable to load status: '+e.message);
+		const providerTotal=document.getElementById('statusProviderTotal');
+		if(providerTotal) providerTotal.textContent='Status unavailable';
 		if(provEnhanced) provEnhanced.innerHTML = '<div class="prov-row">Status load failed</div>';
 	}
+}
+function applyStatusProviderFilter(){
+	const container=document.getElementById('statusProvidersEnhanced');
+	const filter=document.getElementById('hideDisabledStatusProviders');
+	const status=document.getElementById('statusProviderFilterStatus');
+	const empty=document.getElementById('statusProvidersEmpty');
+	if(!container) return;
+	const hideDisabled=!!(filter && filter.checked);
+	const rows=Array.from(container.querySelectorAll('.prov-row:not(.header)'));
+	let visible=0;
+	let enabled=0;
+	rows.forEach(row=>{
+		const isEnabled=row.dataset.enabled==='1';
+		if(isEnabled) enabled++;
+		row.hidden=hideDisabled && !isEnabled;
+		if(!row.hidden) visible++;
+	});
+	if(status){
+		status.textContent=hideDisabled
+			? `Showing ${visible} of ${rows.length} enabled providers`
+			: `${rows.length} providers · ${enabled} enabled`;
+	}
+	if(empty) empty.hidden=!(hideDisabled && visible===0);
 }
 let providerChecksRunning = false;
 async function readStreamCheckResponse(response){
@@ -1622,7 +1722,7 @@ async function runProviderFunctionalChecks(){
 	const isRowEnabled = row => {
 		if(row.dataset.enabled != null) return row.dataset.enabled === '1';
 		const badge = row.children[1];
-		return !!badge && badge.textContent === 'on';
+		return !!badge && badge.textContent.trim().toLowerCase() === 'on';
 	};
 	const enabledCount = rows.filter(isRowEnabled).length;
 	let completed=0, passed=0;
@@ -1888,7 +1988,15 @@ function toggleSidebar(force){
 	const sb = document.getElementById('sidebar');
 	const showing = force !== undefined ? force : !sb.classList.contains('open');
 	sb.classList.toggle('open', showing);
-	document.querySelector('.overlay').classList.toggle('show', showing);
+	const overlay = document.querySelector('.overlay');
+	if(overlay) overlay.classList.toggle('show', showing);
+	const burger = document.querySelector('.burger');
+	if(burger){
+		burger.setAttribute('aria-expanded', String(showing));
+		burger.setAttribute('aria-label', showing ? 'Close navigation' : 'Open navigation');
+		const icon = burger.querySelector('.bi');
+		if(icon) icon.className = `bi ${showing ? 'bi-x-lg' : 'bi-list'}`;
+	}
 }
 function validate(){
 	const f = document.getElementById('cfgForm');
@@ -1931,6 +2039,31 @@ document.addEventListener('change', (e)=>{
 		validate();
 	}
 });
+function applyProviderMatrixFilter(){
+	const container=document.getElementById('providerMatrix');
+	const filter=document.getElementById('hideDisabledProviders');
+	const status=document.getElementById('providerMatrixFilterStatus');
+	const empty=document.getElementById('providerMatrixEmpty');
+	if(!container) return;
+	const hideDisabled=!!(filter && filter.checked);
+	const items=Array.from(container.querySelectorAll('.pm-item'));
+	let visible=0;
+	let enabled=0;
+	items.forEach(item=>{
+		const isEnabled=item.dataset.enabled==='true';
+		const column=item.closest('.col');
+		if(isEnabled) enabled++;
+		if(column) column.hidden=hideDisabled && !isEnabled;
+		if(!hideDisabled || isEnabled) visible++;
+	});
+	if(status){
+		status.textContent=hideDisabled
+			? `Showing ${visible} of ${items.length} enabled providers`
+			: `${items.length} providers · ${enabled} enabled`;
+	}
+	if(empty) empty.hidden=!(hideDisabled && visible===0);
+}
+
 async function renderProviderMatrix(merged){
 	if(!merged){ try { const data = await fetchConfig(); merged = data.merged||{}; } catch { return; } }
 	const container = document.getElementById('providerMatrix'); if(!container) return;
@@ -1970,6 +2103,12 @@ async function renderProviderMatrix(merged){
 				+`<button type=\"button\" class=\"pm-test btn btn-outline-primary\" title=\"Test ${name}\" aria-label=\"Test ${name}\" data-action=\"test-provider\"><i class=\"bi bi-play-circle\" aria-hidden=\"true\"></i></button>`
 				+`</div></div>`;
 	}).join('');
+	const hideDisabledFilter=document.getElementById('hideDisabledProviders');
+	if(hideDisabledFilter && !hideDisabledFilter._bound){
+		hideDisabledFilter.addEventListener('change',applyProviderMatrixFilter);
+		hideDisabledFilter._bound=true;
+	}
+	applyProviderMatrixFilter();
 	const hidden = document.querySelector('input[name="defaultProviders"]'); if(hidden) hidden.value = defaults.join(',');
 	if(!container._bound){
 		container.addEventListener('click', async (e)=>{

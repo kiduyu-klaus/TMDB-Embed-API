@@ -1694,6 +1694,1026 @@
           "headers": {}
         }
       ]
+    },
+    "tv:1622:1:4": {
+      "tmdbId": "1622",
+      "type": "tv",
+      "season": 1,
+      "episode": 4,
+      "imdbId": "tt0460681",
+      "credentialId": "510b77de179e5e5b46dcddeb32632438820162064cf35f68f2f53df6f839bdb2",
+      "expires": 1796405905341,
+      "subtitles": [
+        {
+          "url": "https://sub.wyzie.io/c/199f0c50/id/1952180643?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.mNktZbzEMMfiW9agZ7GbmHIXPGGvgai8oBOokRlLJ_HFgst8_oLbwHw13087wgSCe1H9sAVjzGyi0IszcfuQfTR4WbKMawam16v82voRrIkLBivtIi9s2b2M4CHaGM7N",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Portuguese (BR) - Supernatural.S01E04.Phantom Traveler",
+          "name": "Portuguese (BR) - Supernatural.S01E04.Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a70c52/id/1952292155?format=srt&encoding=UTF-8&season=1&episode=4&lang=pt&id=tt0460681&tok=3.kzx3_sO1HBctIzVhgeutkxuxR5A7VoJf0n2UK8ssFCqLKGu1yb0VmjlMbMOAM4TUVgoo-PzV9rrNpd_dN_wMC7ZSifuQXmkcwNWeaAX12Y2mb3EqYSO41DMocBT4vROa",
+          "mimeType": "application/x-subrip",
+          "language": "pt",
+          "label": "Portuguese - Supernatural.S01.Complete.WS.DVDRip.XviD-SAiNTS",
+          "name": "Portuguese - Supernatural.S01.Complete.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/199d0c54/id/1953117439?format=srt&encoding=UTF-8&season=1&episode=4&lang=fr&id=tt0460681&tok=3.QqvDi7xeWM1uR2g3kjPxL5W7jJgsARLwTa6ZpeztmJBMdAZ11R3OWccV3x0P0aKcpP97Kv0WRiooQkS5uQV5ca-gdDXND0X--Xyrje9ymKmd0bCA9A-xCIezvI2OWGel",
+          "mimeType": "application/x-subrip",
+          "language": "fr",
+          "label": "French - Supernatural - 1x04 - Phantom Traveler.fr",
+          "name": "French - Supernatural - 1x04 - Phantom Traveler.fr",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19970c4f/id/1951632128?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.qmcWso_F3E0fK8WX-NS5f2e36Qdehlb2pEoV2zGcM7PXXYdiPib5u5aBK2XzENu307fDvL4EiwbmFF48YxUBAoo_JC--3K073TgF66fnOHFq8PfFde3crgmP9tGiEXOf",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Portuguese (BR) - Supernatural.WS.DVDRip.XviD-SAiNTS",
+          "name": "Portuguese (BR) - Supernatural.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e9710b82/id/320659?format=srt&encoding=UTF-8&season=1&episode=4&lang=hu&id=tt0460681&tok=3.11U7Wbi4i5B1LWmRihzsaM5ed8TSNQwMj1VBbO5A9UFQnG3mQM1uPtNUvZLeLSrEq6LCa0ZWAFWN42hZWBvik9_kU74rs-95U7X9bhYF5a9UHIX7aqmLCcuqn-V6W_Fd",
+          "mimeType": "application/x-subrip",
+          "language": "hu",
+          "label": "Hungarian - Supernatural - 1x01-12 (HDTV)",
+          "name": "Hungarian - Supernatural - 1x01-12 (HDTV)",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e98f0b8b/id/237589?format=srt&encoding=UTF-8&season=1&episode=4&lang=nl&id=tt0460681&tok=3.NZM3qJUcng9Qspw4clk2vFCLn4ZEvdBl6ohljupZZ7Nexh2zbk_9qeyfy5Y4qzk1Tu9C_36dGLJ19GcW-ckRHFtPy2GUN15XzTp3c7-zAXhGiCJiBRLF6twslcO4sy6c",
+          "mimeType": "application/x-subrip",
+          "language": "nl",
+          "label": "Dutch - Supernatural.S01E04.HDTV.XviD-LOL.VO",
+          "name": "Dutch - Supernatural.S01E04.HDTV.XviD-LOL.VO",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c80c5f/id/1951637787?format=srt&encoding=UTF-8&season=1&episode=4&lang=es&id=tt0460681&tok=3.3TbyhI7DrLTSZIRNuKc8RJs2HmOEIY6SRuWavC79UMOJY5Lf8_39g4AyQ9w4p1bHiJkQL4xh4aD_gxDRL4XWeu2wp32qEmVMggaCjk93gP__LDr50QoaWWigLTPWV1CD",
+          "mimeType": "application/x-subrip",
+          "language": "es",
+          "label": "Spanish - Supernatural (2005)",
+          "name": "Spanish - Supernatural (2005)",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e9920b81/id/288402?format=srt&encoding=UTF-8&season=1&episode=4&lang=nl&id=tt0460681&tok=3.gJRTdNqNLqZE2eqGDL8NJG87BlhscO9G-5BMiHLUEUqkRP9WUOuUhKh9Da28e4TGO3xuBDVpgPIL-SR4dNoQ4BlyxTpv40zOJ0PIyC0UBduqFNEaUIj2Rj1WuCrAZCtg",
+          "mimeType": "application/x-subrip",
+          "language": "nl",
+          "label": "Dutch - Supernatural - Season 1: Episode 1 t/m 13",
+          "name": "Dutch - Supernatural - Season 1: Episode 1 t/m 13",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19bd0c56/id/1951953255?format=srt&encoding=UTF-8&season=1&episode=4&lang=el&id=tt0460681&tok=3.7riL2LJgi1UhF75yuVrOx9RRfcNRkp2uLMLXrmZqqi3zxvYcENARvLPQ15jpzl6O7wAFcwqfGb20H55vYG97UPmpEtJYTzoD33zKBaKxoue29QjeCwByMEGWTkM3R_Nq",
+          "mimeType": "application/x-subrip",
+          "language": "el",
+          "label": "Greek - Supernatural 1x04 - Phantom Traveler",
+          "name": "Greek - Supernatural 1x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19bf0c56/id/1951854372?format=srt&encoding=UTF-8&season=1&episode=4&lang=ro&id=tt0460681&tok=3.clmuccLku5U3DNaPqVv5ppi5Ezo7poANE2ZygCeUw3hNhP18xITqrME2i0EqKEM7hBJPk38VYizLVwTTMlYBq6Gb1U_hoSMCnlnCTWVOmd_IjBf3SlqGeAkr0IfaPgNC",
+          "mimeType": "application/x-subrip",
+          "language": "ro",
+          "label": "Romanian - Seria 1",
+          "name": "Romanian - Seria 1",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a20c50/id/1951821273?format=sub&encoding=UTF-8&season=1&episode=4&lang=he&id=tt0460681&tok=3.bRpN4U17uQRZIMpa2mdxW8ltT9gNYrAq0tsNGShgc11zaAoXvzEQHBcTJc-f1Lz9Se6k1gnsWPV0iA_7nJzYiFLlVwKmR9U6GOsyPxNZqg-_cp_OuAH2tF1FG4kXu33z",
+          "mimeType": "text/plain",
+          "language": "he",
+          "label": "Hebrew - Supernatural.S01E04.HDTV.XviD-TVL",
+          "name": "Hebrew - Supernatural.S01E04.HDTV.XviD-TVL",
+          "format": "sub",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19bd0c5c/id/1952385099?format=srt&encoding=UTF-8&season=1&episode=4&lang=ro&id=tt0460681&tok=3.IgLuNLVRE_yum1P-5-LG1gyZ6ON7VAGabQ6T5llOHwfk7rghRW-VXDiJN-3IW0Gam9VasVBeewScx4Vr3xPF_FqWtywLQYvIT1NrAJqWXJqBN9Kmu-HlAHrmuDmqQqxx",
+          "mimeType": "application/x-subrip",
+          "language": "ro",
+          "label": "Romanian - supernatural.s01e04.720p.bluray.x264",
+          "name": "Romanian - supernatural.s01e04.720p.bluray.x264",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/198f0c50/id/1953301458?format=srt&encoding=UTF-8&season=1&episode=4&lang=th&id=tt0460681&tok=3.WzgRxHbTa48sUj_1IJpLk-44H2Bheoz8M7C6OlmDkm8EhM73yfwRyiKk_efukapRbdUMp4Ap5xvBo1aCkWdpYpX7Ep6u3d7FYVVNhjMKNN2LCczJnyM4VCWfjU7S6e7M",
+          "mimeType": "application/x-subrip",
+          "language": "th",
+          "label": "Thai - Supernatural S01E04 [En]",
+          "name": "Thai - Supernatural S01E04 [En]",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/198d0c4d/id/1952007651?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.Yk59VDa-AQaYbgqTKOnH0ZMutSy82d-atH-QbB31VUyjcvtssbCmTqqvDRf3Zdot2mb1DSj9dBnUWUv_bDBGE2cNW5qAvmzqaVN12RElSluHNZk45t1Ou950WTuV9M5M",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Portuguese (BR) - Supernatural.S01",
+          "name": "Portuguese (BR) - Supernatural.S01",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e98b0b85/id/248536?format=srt&encoding=UTF-8&season=1&episode=4&lang=sv&id=tt0460681&tok=3.CP4XBnPfoiN-JE_9Ac1X5LDgJVvlo3-Yk6ylnc85wg2dlBB3F-AYIqHWP--EvYIAWaK0gNBzO3LNZLKsOloT2lA91wH6Sae3L-yfpk26b3x_sl9p-o1XoMI1tY4X3j3c",
+          "mimeType": "application/x-subrip",
+          "language": "sv",
+          "label": "Swedish - Supernatural.S01E04.HR.HDTV.AC3.5.1.XviD-NBS",
+          "name": "Swedish - Supernatural.S01E04.HR.HDTV.AC3.5.1.XviD-NBS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b60c5a/id/1953517189?format=srt&encoding=UTF-8&season=1&episode=4&lang=sr&id=tt0460681&tok=3.oVsk5NFnE0EyDQHFBoHNm8-XRVE6Pm28jS8anYX7OF2u7qDGtuVbpyQ7yO5cNkGVKX6s931Hpu7nareBRYeq_7eG2YgvG7Kfh8jGr7cCKWqsmsy9Q42kK3avqx7FCO3s",
+          "mimeType": "application/x-subrip",
+          "language": "sr",
+          "label": "Serbian - Supernatural - 01x04 - Phantom Traveler",
+          "name": "Serbian - Supernatural - 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19d30c62/id/1952477589?format=srt&encoding=UTF-8&season=1&episode=4&lang=sl&id=tt0460681&tok=3.J8a4-Q0cxUad7wFm1ZDJwwhk1GhC5fDUxA5vAVTM18L8EJLKkKR4eB2v20WmHM0NxLHYiHIk9iPzTm8uopH5yGEG5I_U9JFqeLHrbJvQ4NA9nq8uanw540uIiFTcKZ1o",
+          "mimeType": "application/x-subrip",
+          "language": "sl",
+          "label": "Slovenian - Supernatural.S01E04.Phantom.Traveler",
+          "name": "Slovenian - Supernatural.S01E04.Phantom.Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ce0c5f/id/1951639785?format=srt&encoding=UTF-8&season=1&episode=4&lang=hu&id=tt0460681&tok=3.RvE4LFuATyZAXF2rx--kk1GuWIb3H4nlrQSQkwGFgxWeqLtFT5KwBjjeY_JrDZ1vNhWgCrMto6OaBiv9CtL3x9-tbjlevNceYjUhuqGT0WJVvbGCQuY2cODHsFfXqrWp",
+          "mimeType": "application/x-subrip",
+          "language": "hu",
+          "label": "Hungarian - Supernatural.S01E04",
+          "name": "Hungarian - Supernatural.S01E04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e9920b87/id/179247?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.2J_ov3M9cd_XZYq0rvO10STagknhGXE6cDeu81kSHpmPkVaFIy0BvhSS6I63lgkDEtB0-FZPAwWWDOD-oDa_aDubICR-XtRbPiteLeD8GxkuXU-E9n5HA1EsMCt7-LSm",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural",
+          "name": "English - Supernatural",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e99a0b89/id/297077?format=srt&encoding=UTF-8&season=1&episode=4&lang=fr&id=tt0460681&tok=3.XxnJXkdqoZM9Fk8SEnUa-oN58XAbC0W4Wxuq4IebYapSFO5-P6sOIuoHCDIgxGdmMZPXAebhKHOSu-8pOgsCRS0OaHGerMC8uBQIEzKJxpZ83tNudQ4VavQph2CBiA4v",
+          "mimeType": "application/x-subrip",
+          "language": "fr",
+          "label": "French - Supernatural Ep 1 a 12 FR srt",
+          "name": "French - Supernatural Ep 1 a 12 FR srt",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c00c5a/id/1951636945?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.CTr4XV_D29IoOpCfSUxSiAluyLoGrG3k0KNY_fiSwn-ag5PVY-M1iPwtVdzUHz7P93jiYuPhVP-bo7-gMQnpfG-20VoMmBXT5lE0g5VUeVWStXpbWftjSkQpvXz1Hb0T",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Portuguese (BR) - 1x04 - Phanton Traveler",
+          "name": "Portuguese (BR) - 1x04 - Phanton Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19900c4a/id/1951613232?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.7x9TBRzjb8H4kgJ7_lbxpSMD5YMuyPBvjnX9oz5k1bJz-NOEZ5cFy9L86S4vR6MkmufFaRZHFcwPqh3IKFIHEv0yuHjnTOKqyuDRccsgdfLNsVlZJMHvUO83sb2JlOjh",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Brazilian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "name": "Brazilian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e98f0b83/id/179252?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.tsM0nvDU0ZNUWqG4H2mX0o1MQhlz7Ns9Oww2PJ_WV3GkwMKigjpQSW2Nm5wEfeeOVp3BTDMjFL6yAidHrEdSUSZt3i6gqagCgrsabPjt1iXgpIrmfzk-0mXFBGfKt_lm",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural",
+          "name": "English - Supernatural",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19db0c5e/id/1951963991?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.Tl22OyNgjX-hRgAdFJgRMK5lwHrAq5zUk6Ux4gVG3-WzMZStFt9AXVw3zEN6AoMm2O7kdIU5R0nFNLrE6X7OKRb5tA5qHiywnZ3UFIewLUT3nI1fWCcTbTM599CgmGE2",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "name": "English - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e97d0b7d/id/237620?format=srt&encoding=UTF-8&season=1&episode=4&lang=hr&id=tt0460681&tok=3.MNpLNlL1iOEzoAVwiNjqMT-dq3Lhx0AKsRRp28k1eAdQi8-B9EGp621SDQrnPxV9FO8u0VggMKXhmH91_FSE-GEP_gnFEVWJTg7wXEBvadTBaCq3vGS0JloVnsRaHqIQ",
+          "mimeType": "application/x-subrip",
+          "language": "hr",
+          "label": "Croatian - Supernatural (2005)",
+          "name": "Croatian - Supernatural (2005)",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c90c58/id/1952199830?format=srt&encoding=UTF-8&season=1&episode=4&lang=el&id=tt0460681&tok=3.tr6nKnOdkje_RDGO3_fmyo-qhCvD23iEbdrJuw7zrdDgJOK7zG2YbbXRV7CL68p863TAxu8NQGbVeHLJFoPRtGXpAPjHYPpCKn_0ZhNyYFMS0SKpPSDIfOYaYXhcWCeG",
+          "mimeType": "application/x-subrip",
+          "language": "el",
+          "label": "Greek - Supernatural S01E04 - Phantom Traveler",
+          "name": "Greek - Supernatural S01E04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e9630b79/id/143053?format=srt&encoding=UTF-8&season=1&episode=4&lang=da&id=tt0460681&tok=3.7n8QbkQDj0BixSJ4Mu2ySMCrMx9-dD_HOSOSOsZnHRfZYvubGgqIN6PF6t0CgDEYvYgB5p9HCEQerh71b7Ys2dv26AdYrASoWnMXSSySWsaGMM1cMtxi6-gB_zm_mjvJ",
+          "mimeType": "application/x-subrip",
+          "language": "da",
+          "label": "Danish - Supernatural (2005)",
+          "name": "Danish - Supernatural (2005)",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e95b0b77/id/240116?format=srt&encoding=UTF-8&season=1&episode=4&lang=sl&id=tt0460681&tok=3.lRlCHrllMC1dcA7ws91AsJo9mETDwxplPHeF1IsKAwN6-ImUEGNe58JuJzRypmMUJNw2MNUsBE3wkXrXDkinxKIMO3-bKGr3FKm7oPyQW4sLCnKqYs0p6ZD_y0ow7fnI",
+          "mimeType": "application/x-subrip",
+          "language": "sl",
+          "label": "Slovenian - Supernatural.S01E04.HDTV.XviD-TVL",
+          "name": "Slovenian - Supernatural.S01E04.HDTV.XviD-TVL",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19790c4b/id/1952111329?format=srt&encoding=UTF-8&season=1&episode=4&lang=pt&id=tt0460681&tok=3.qEyzwnmvoDEZ7E6VCYFTM-83_MrTnYcQ8Zm0wc7IlrZSpmFbDCwiTXygdBaGo9x_cg3d_BYm9WWE5B_XnsfLXItyD34ncksGgwB-9Jk2lptlU850DI8scTpthgjcvO0L",
+          "mimeType": "application/x-subrip",
+          "language": "pt",
+          "label": "Portuguese - Supernatural.S01E04.Phantom.Traveler.WS.DVDRip.XviD-SAiNTS",
+          "name": "Portuguese - Supernatural.S01E04.Phantom.Traveler.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e97a0b82/id/318067?format=srt&encoding=UTF-8&season=1&episode=4&lang=es&id=tt0460681&tok=3.GGv1OTbRUMGzKCgscmik0iMq8FbU9CwH7G0Ag8chjqaJNj0NMYWV-50BmnFQs_8FCzRU-9xHIkN6w-IUawmnkVapVZHEWrfSFNT4aCehylcp3d0StrNS6hMgO-pZoDoh",
+          "mimeType": "application/x-subrip",
+          "language": "es",
+          "label": "Spanish - Supernatural temp.1 cap.1a11",
+          "name": "Spanish - Supernatural temp.1 cap.1a11",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e9730b7b/id/244512?format=srt&encoding=UTF-8&season=1&episode=4&lang=cs&id=tt0460681&tok=3.NP2SryUUSqkyhKxqoPfGMAj4KmVrVQBSIA1xaODpFjVCiKD14jXlv289rDATFEKcoW_6OFb8rU3JKbdsS8hk6sZUuQo8yPye-BJwebX9aBdiUS42Qrtv69ty52iSCoci",
+          "mimeType": "application/x-subrip",
+          "language": "cs",
+          "label": "Czech - supernatural.104.hdtv.xvid.tvl",
+          "name": "Czech - supernatural.104.hdtv.xvid.tvl",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19af0c52/id/1951725551?format=srt&encoding=UTF-8&season=1&episode=4&lang=it&id=tt0460681&tok=3.hwvgwfsGgMtVWIYRO6v7gnL0gQEMCsmVNWTAKUMmMtOlJ7KKVKl6PPXT55yN5fC3DoJ2zQI1Qz-7Mohfy7hwfNMMfepBaygnK2z21YEbISh9C2NY74r6UMVCr7jD0NGn",
+          "mimeType": "application/x-subrip",
+          "language": "it",
+          "label": "Italian - [www.subsfactory.it] Stagione 1",
+          "name": "Italian - [www.subsfactory.it] Stagione 1",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/e9710b7c/id/314632?format=srt&encoding=UTF-8&season=1&episode=4&lang=fr&id=tt0460681&tok=3.-4aWP6ocN19EZ8aJN898mImIz0WpqrMRHX3tVvyQq6NYiNZeUaVUW-VVJOdY-HD_Zx6sr3xGtYHE_tAhE89E4b8K77Yej8pnXA2MlL1IjeUr3Zw4kToShvb7SpVsKTqP",
+          "mimeType": "application/x-subrip",
+          "language": "fr",
+          "label": "French - Supernatural_-_1x04_-_Phantom_Traveler.French",
+          "name": "French - Supernatural_-_1x04_-_Phantom_Traveler.French",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b00c51/id/1953383314?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.LAAtd-MKjK_loYtq8NuN86Vxa1Rozw7L5aWkk6zg10UhUAUFlUazt7jlSSnf6IdqCQgwUXRS7r9Uw_cCbEgiakse8fRtRrVtYlHVULjHz1dBW33tfz_aYjjPaH_g1Xij",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural.S01E04.720p.BluRay.x264.Dual.Audio",
+          "name": "English - Supernatural.S01E04.720p.BluRay.x264.Dual.Audio",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/197f0c4b/id/1952016208?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.Se85yGpD5HGEWROn4q9fATKllt9ohi-cGNiUTh4o-U343ZBuuUUlXb9fPJ4sb_rujxbZ3nPzjfvMPQ1k9iDsj7NLf1HktK7KpEMEKOyFgo6FNPJTw01yR52X9b2VlXgN",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Portuguese (BR) - Supernatural S01E04 - Phantom Traveler (Leg Pt-BR)",
+          "name": "Portuguese (BR) - Supernatural S01E04 - Phantom Traveler (Leg Pt-BR)",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c20c5a/id/1953562657?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.bOl7YsRcRcsuzYQxWAO9fzA69MCs6WwLxIoZx0stpMUhcj051mOA0F6bH1I2u9lPqrPXtI76v8DZeuvwTC2gOal3p19LvX-CAjHvj1K5ZdpKL5vdwJIGQ67FdbGxXYs6",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Portuguese (BR) - S01E04",
+          "name": "Portuguese (BR) - S01E04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b80c51/id/1952941531?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.O9hEJsmAPW516V7UDG08KKXsBzlcjLFnBbWrYj1IqVYbPO0GeBs4qP6qTEgeR3DQszkMlL9PifQ34gfFRxwf5BGZWcXAYOMrjNERHorlWQ0P75jgwYdaikXoWuMbvaCD",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - supernatural.s01e04.hdtv.xvid",
+          "name": "English - supernatural.s01e04.hdtv.xvid",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ae0c54/id/1952547028?format=srt&encoding=UTF-8&season=1&episode=4&lang=ar&id=tt0460681&tok=3.VyTJnb46RoY5pZWMTCPlI0zrnQ1TSk41TT4G_lhj3pmunsduYV0QQgdcXEF9qpvxYN6zeMIiPk8OCbHoPt0YBOpmWjUxztVAz2Ame9fYs2ZQK-MbWPlVstu4-rP3E_nL",
+          "mimeType": "application/x-subrip",
+          "language": "ar",
+          "label": "Arabic - --\"Supernatural\" Phantom Traveler",
+          "name": "Arabic - --\"Supernatural\" Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/1a030c6b/id/1951999887?format=srt&encoding=UTF-8&season=1&episode=4&lang=ro&id=tt0460681&tok=3.gfFA1VvTIm-OxGz_aSgjMprwaWPA9c22d_qYF5tdUnqznnQxHajJc-64wf1fBa10YbcXDE7OUI1jmKAp5uAsIPcanxc1YrK_ouoNwPlIgU2J24yNVx9TYbh46apDgyip",
+          "mimeType": "application/x-subrip",
+          "language": "ro",
+          "label": "Romanian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "name": "Romanian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b30c58/id/1952452595?format=srt&encoding=UTF-8&season=1&episode=4&lang=pt&id=tt0460681&tok=3.I_3-qUIeECNMStHNI2G9Ydx-mRczpDs_ewgA7fmiPlyqBGb1WMo_JVz_7WKBCX-v4GB63HCkhB5UBHr-xEKhX3XgMyT7pqHD3Q5Bc0pS6aMxtW8buGErfFzUX6QbItFk",
+          "mimeType": "application/x-subrip",
+          "language": "pt",
+          "label": "Portuguese - Supernatural.S01E04.HDTV.XviD-TVL",
+          "name": "Portuguese - Supernatural.S01E04.HDTV.XviD-TVL",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a30c4f/id/1952374034?format=sub&encoding=UTF-8&season=1&episode=4&lang=fi&id=tt0460681&tok=3.nYN_7exdvd7-Asl72l6eF0DWA52MShc1aIjNxY-zUlOH_NNGQlB8FYrShGqMko-6cKxZTM1v2l--0_P79wR7Dg1MqhwWyGuy6898ZN7sXQOjFdlASdqDgjLPibnqAwpX",
+          "mimeType": "text/plain",
+          "language": "fi",
+          "label": "Finnish - Supernatural S01E04 - Phantom Traveler",
+          "name": "Finnish - Supernatural S01E04 - Phantom Traveler",
+          "format": "sub",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c20c58/id/1953265970?format=srt&encoding=UTF-8&season=1&episode=4&lang=ar&id=tt0460681&tok=3.iltaw3_p6naDrMDP99bppA6lY_aQjpSRrEEV1XOxqtSvMJnhYPeLvrWHGkNpoCWa-mX3Zbz_Q96DZ9h33P9Wq3ns4BCY9mZKX6KG38j0izOe7xNTwAm80GjXyUzPfKZ7",
+          "mimeType": "application/x-subrip",
+          "language": "ar",
+          "label": "Arabic - Supernatural.S01E04.720p.BluRay.x264-MACRO",
+          "name": "Arabic - Supernatural.S01E04.720p.BluRay.x264-MACRO",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19d90c60/id/1952782948?format=srt&encoding=UTF-8&season=1&episode=4&lang=nl&id=tt0460681&tok=3.iyZBs9VDZuJ7GvJ6bPepX11IYHF3dHG-c6iNy69P4L2B9GbkSfJzhCZL7yVxR2m5ur5veXGyrjQlTOv2CXVOMkCWiNcqaHn0uUlRm9jgRXZTpz_E3Uv4z4gijNnZ3k82",
+          "mimeType": "application/x-subrip",
+          "language": "nl",
+          "label": "Dutch - SUPERNATURAL.S01E04.720P.DD5.1.x264.MMI",
+          "name": "Dutch - SUPERNATURAL.S01E04.720P.DD5.1.x264.MMI",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b80c53/id/1952379213?format=srt&encoding=UTF-8&season=1&episode=4&lang=tr&id=tt0460681&tok=3.tA5MZgvx32x5roxDwORHNEpdyFyMpV_acUIEXvfF5IB8f9W3YTUUU0QPVrAHsOFaGuO2iclUBepKYIcK3AGiGikCZNYf9-8_NfbvA-xDhRaLVzBvfCvQ37JBaG4Va4Ok",
+          "mimeType": "application/x-subrip",
+          "language": "tr",
+          "label": "Turkish - Supernatural - 01x04 - Phantom Traveler",
+          "name": "Turkish - Supernatural - 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a30c57/id/1952403697?format=srt&encoding=UTF-8&season=1&episode=4&lang=bg&id=tt0460681&tok=3.qisZYffasxs1ZwJ1uygZGDlMJgnTpADaq4Bw9cBcfvm-iSfmBO10r33h9hRpWS9sdvy6PaVYHrY-DeMvtrxi6vpS0P3FVBJxYEW72RyBUpdHdUh56djfj9o_M4Yfl4Xd",
+          "mimeType": "application/x-subrip",
+          "language": "bg",
+          "label": "Bulgarian - supernatural.104.hdtv-tvl",
+          "name": "Bulgarian - supernatural.104.hdtv-tvl",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ae0c55/id/1952246834?format=srt&encoding=UTF-8&season=1&episode=4&lang=no&id=tt0460681&tok=3.lc3-NTzff_WsnWQiflkNh-tybfQdLmyJo16f7Mw9mzhxnoHRka6jwwUBdjhlIydFSTkDPHtPIZY3NzMBJWLQO2k4EXO0lODQJwbteCDYmouJGYViaWwpW0dE3Jl18s2M",
+          "mimeType": "application/x-subrip",
+          "language": "no",
+          "label": "Norwegian - Supernatural.S01E04.Phantom.Traveler.DVDRip-SAiNTS",
+          "name": "Norwegian - Supernatural.S01E04.Phantom.Traveler.DVDRip-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b70c58/id/1952139971?format=srt&encoding=UTF-8&season=1&episode=4&lang=sv&id=tt0460681&tok=3.c0Lmtuy5y23gbpBtR81_kfIAg_9jJ8PHCe6Xt4AoapjvIN1uxP26TDJaoahqG277SuEEJHVclZmLRE3ofZtLIzJBE8vZqQLkMRemAcc0jl7wQZCLc9z_QywoTTK65Rhf",
+          "mimeType": "application/x-subrip",
+          "language": "sv",
+          "label": "Swedish - Supernatural 01x04 - Phantom Traveler",
+          "name": "Swedish - Supernatural 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ac0c4d/id/1952690112?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.NIlvNjUEsdJ50JodC6nnTr-Dw6VSQprXPXWI27RoBeb4par9FCHJ4vqMJtuYC-9FWDgnXQJmcXiyR2W-iDRTCKWypOfm8EUElQRk6AzEE331TixuM-9q7k6BOwFWadCS",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Portuguese (BR) - Supernatural.S01E04.720p.BluRay.x264-MACRO",
+          "name": "Portuguese (BR) - Supernatural.S01E04.720p.BluRay.x264-MACRO",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19aa0c4f/id/1952528240?format=srt&encoding=UTF-8&season=1&episode=4&lang=cs&id=tt0460681&tok=3.6LyqXhrIvXjuh26Lo_4oYnjzySRwAtbfwYuzknUzVUAsENA_vzVv_ng_tCu9WX4a1_IVIEUzsQWkNRohDftkJz2618zJ8mrdAtz8AMOaSKKmOfzq9EMnGu2343fqSNcP",
+          "mimeType": "application/x-subrip",
+          "language": "cs",
+          "label": "Czech - Supernatural-S01E04-Phantom-Traveler(0000119496)",
+          "name": "Czech - Supernatural-S01E04-Phantom-Traveler(0000119496)",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a60c51/id/1952471245?format=srt&encoding=UTF-8&season=1&episode=4&lang=sr&id=tt0460681&tok=3.Alh8LVHtQidr8VAj6JNZYK--yAblMODGJAQkDquWxzCMSLTHb2DG6IGB4bRuuShYtytAfL_9eDlA1nQBHHW9CAVUb527oNRw-t6pkXO-4fu8LYPyTlMYSYieA9eguA9h",
+          "mimeType": "application/x-subrip",
+          "language": "sr",
+          "label": "Serbian - Supernatural 01x04 - Phantom Traveler",
+          "name": "Serbian - Supernatural 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19cc0c5c/id/1952498067?format=srt&encoding=UTF-8&season=1&episode=4&lang=ar&id=tt0460681&tok=3.iZF6PlHPRx5NtoAfhVGq9IPIuOz8LmN0eU3ExVRM1ltmzzwBkVh4qhoUe6ApZCLUx9QqFgFLQbGlXwxqTGcVFX9VBfBvWeZuWhfB5q0iwr0WDet3N2Z3AZ_6cQcRjHw2",
+          "mimeType": "application/x-subrip",
+          "language": "ar",
+          "label": "Arabic - Supernatural.S01E04.Phantom.Traveler",
+          "name": "Arabic - Supernatural.S01E04.Phantom.Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ad0c52/id/1952543552?format=sub&encoding=UTF-8&season=1&episode=4&lang=et&id=tt0460681&tok=3.TFga8kjQpO3uC_O85WTehuz82y8HWl1BhotJcPwnupjQdd7UFp0N9fkD5rFv9k5Fmj5spbHCtZXt-LgBqQbhoVbRkXeIiA1vrepRUpFwyoOBH4aSG1BnUJT9ZEelhtxH",
+          "mimeType": "text/plain",
+          "language": "et",
+          "label": "Estonian - 1x4 Phantom Traveler",
+          "name": "Estonian - 1x4 Phantom Traveler",
+          "format": "sub",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b30c5d/id/1952073799?format=srt&encoding=UTF-8&season=1&episode=4&lang=ro&id=tt0460681&tok=3.laIWR7Xtpv1Fj7IkHMxdY_X8IoOCM1jT3_JVzNpwWzKpdBp8dXar9MMy7Pa9xxbGoOVnfHC8mPStlCC_g9P-LgwtC_oj_TMy6hQAyL-2VsNCGQ9LRMTFc3HstoPsFv24",
+          "mimeType": "application/x-subrip",
+          "language": "ro",
+          "label": "Romanian - Supernatural - [1x04] - Phantom Traveler1",
+          "name": "Romanian - Supernatural - [1x04] - Phantom Traveler1",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/198b0c45/id/1953422200?format=srt&encoding=UTF-8&season=1&episode=4&lang=it&id=tt0460681&tok=3.ajdN2cW3PXAIUbCtZ12gRsJBQq48Kqu7xX8SLaCuruFNibqVCeCnu_XHANfYNgRbTjTAdrPSG3SZijQndgrhaNoHM6D4BgT8d05Qr9-IFZ-lAeOn0yIi8qnLFlUxhu2P",
+          "mimeType": "application/x-subrip",
+          "language": "it",
+          "label": "Italian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "name": "Italian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a50c54/id/1952056735?format=srt&encoding=UTF-8&season=1&episode=4&lang=ro&id=tt0460681&tok=3.gicfObpDmJu2tb4kLOx02bhBqWuzYHIX6a17XNNT9MG9hGHvuBOjvObFnzFecPSoCq34ug3tGbityzMDCv-WXSEK1xvtinpf9eTNDIQ2tR3QsPuod79DkKJ1LCV0GT67",
+          "mimeType": "application/x-subrip",
+          "language": "ro",
+          "label": "Romanian - supernatural.s01e04",
+          "name": "Romanian - supernatural.s01e04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/199b0c4b/id/1951920313?format=srt&encoding=UTF-8&season=1&episode=4&lang=es&id=tt0460681&tok=3.EvszzJ54akRxXYcDmFLpnpvfuZYkFb44Ot7OoJkM_4Y7dPkjo75BUwgNCARyPuh_YMp9ml58INOhPazV90PwUt_jqRoPf7kdy11HDredhv4g8k9P-8JNXu4t_HMqPPDK",
+          "mimeType": "application/x-subrip",
+          "language": "es",
+          "label": "Spanish - Supernatural - 01x04 - Phantom Traveler",
+          "name": "Spanish - Supernatural - 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19cd0c56/id/1951985313?format=srt&encoding=UTF-8&season=1&episode=4&lang=ro&id=tt0460681&tok=3.Rok6PjV6S5pARlu8o6UR4ow8iVkYNB8dbOZFK_ux5AkWosLjCHy0jFeySH8CpbFS7466wplwr5zxJMONF6T6uxq9OkqAdcIHg4b8uxSWQpP_ROeOXiwK08l5dp4nWrja",
+          "mimeType": "application/x-subrip",
+          "language": "ro",
+          "label": "Romanian - Supernatural - 1x04 - Phantom Traveler.sub",
+          "name": "Romanian - Supernatural - 1x04 - Phantom Traveler.sub",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/198e0c4a/id/1953051450?format=srt&encoding=UTF-8&season=1&episode=4&lang=pt&id=tt0460681&tok=3.J_Fs1kDYlKUEq9g-Uxs5ovD8l1jdvdQFRuwoVLMVxCWnRRm1DgegL5jnB6oG8-n-rvQXfe9ZWVF23F4Qn1Q0U-Ih7GoGiW7BI__rby5UJr89ktIAaZAdFJSclzYPJCF9",
+          "mimeType": "application/x-subrip",
+          "language": "pt",
+          "label": "Portuguese - Supernatural - 01 x 04",
+          "name": "Portuguese - Supernatural - 01 x 04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c10c58/id/1952528780?format=srt&encoding=UTF-8&season=1&episode=4&lang=fr&id=tt0460681&tok=3.n3UG4VxxYc4_Sld9yvj4vtK0f5AQoIh6y0f2_z01TiCrRABpCKOiUFwQ71jnJj_pKA0aiRM1iXVY9jw_fiqfzBkrc64_L8CAsTuuRwrJnV__vFg3OvOKqINDrjxbYAo_",
+          "mimeType": "application/x-subrip",
+          "language": "fr",
+          "label": "French - Supernatural - 01x04 - Phantom Traveler",
+          "name": "French - Supernatural - 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19d20c60/id/1952683498?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.lSNpGFgc2iJdVJMjIyIynY5oBIa_5cWsDHk2tRE9ud1sd2g-ooUIlMYBgPM9eyP0hh3RsJTOinYCB3jp6KFe388IqEFP6dw5gPLwgMaTw87xVWvtqZUIHTUtJWIfg-o5",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Portuguese (BR) - Supernatural 1x04 O Viajante Fantasma",
+          "name": "Portuguese (BR) - Supernatural 1x04 O Viajante Fantasma",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19aa0c52/id/1952722616?format=srt&encoding=UTF-8&season=1&episode=4&lang=es&id=tt0460681&tok=3.dZe0v6CiME1dxo9fSOGhuNwn3Gq9wZfyhkOJkssxWnNbAwu6bwcFGEeM4HHudX9cqWjWsnTGk3WX4s7T9Rw4nlCiUadbWDIqJ8FGlRMrG62P3hpD7L7HxCg_VfSuYqC0",
+          "mimeType": "application/x-subrip",
+          "language": "es",
+          "label": "Spanish - Supernatural.S01E04.HR.HDTV.AC3.5.1.XviD-NBS",
+          "name": "Spanish - Supernatural.S01E04.HR.HDTV.AC3.5.1.XviD-NBS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c50c58/id/1952485481?format=srt&encoding=UTF-8&season=1&episode=4&lang=pb&id=tt0460681&tok=3.XoEY5OowSXJEEW19DTP0ZNe2dQ6IruFa6ricoIzrsO6pbp9mTGlq7mPXJyxIQlIbD2dR1abUPBWRA8eGhCjgntdf-shJzUO7DqHnQH72ynMmOVc2jN5NSykvozjF5yTE",
+          "mimeType": "application/x-subrip",
+          "language": "pt-BR",
+          "label": "Portuguese (BR) - Supernatural - 01x04 - Phantom Traveler",
+          "name": "Portuguese (BR) - Supernatural - 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19bc0c59/id/1952366808?format=sub&encoding=UTF-8&season=1&episode=4&lang=fi&id=tt0460681&tok=3.ExPTcLt74HUwq0hJVi_usGzs0v9pDAVmEQAvNBZckadwMvkH0xcKNjqe0O7L_cSt6tG9fVL3JzjgRvqAubnXOQCpo842GF-BErS7TPiymj4Mf_X8dakx-orI5k3zfp9r",
+          "mimeType": "text/plain",
+          "language": "fi",
+          "label": "Finnish - Supernatural S01E04 - Phantom Traveler",
+          "name": "Finnish - Supernatural S01E04 - Phantom Traveler",
+          "format": "sub",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c90c56/id/1953485802?format=srt&encoding=UTF-8&season=1&episode=4&lang=he&id=tt0460681&tok=3.-GDRYaDCh2Owf8pDLguGS7Sf2jeTeiGZIqKivYKtDwW7awYwqcEMYaLn0MmOMys27PTFz8OJhnjH5n7lxJ9ba1iiy7FFbRN8RHZEZf4IpNGHMjOsGbYFR2B9sNHURqaG",
+          "mimeType": "application/x-subrip",
+          "language": "he",
+          "label": "Hebrew - Supernatural.S01E04.720p.BluRay.x264",
+          "name": "Hebrew - Supernatural.S01E04.720p.BluRay.x264",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19940c4e/id/1953252109?format=srt&encoding=UTF-8&season=1&episode=4&lang=ro&id=tt0460681&tok=3.W2-FOY4tMHx9PL_ZeTf-OH2ihJfBKfvwWVRYz-gPnojFa-2l_eYEjmyPND5UXTJiPy33fSwXR44NsqawnOSMkVBnplMOqnRyTVk3u66TZwM48s5LUhCyjO3JUF3yYPzb",
+          "mimeType": "application/x-subrip",
+          "language": "ro",
+          "label": "Romanian - --\"Supernatural\" Phantom Traveler",
+          "name": "Romanian - --\"Supernatural\" Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c70c58/id/1952648714?format=srt&encoding=UTF-8&season=1&episode=4&lang=tr&id=tt0460681&tok=3.swgS-18wjwpvUJF0W5q9B5nlmkEYKfHuBNuLfwC5D_Et5yAKMhDISllgUhzZlwW0rSboLGTbB-7ZVmTAV8nl5IIdfKP0D3WGeF-HyHemLSd04BT8FPWwPoW64ORjSR-P",
+          "mimeType": "application/x-subrip",
+          "language": "tr",
+          "label": "Turkish - supernatural.s01e04.720p.bluray.x264",
+          "name": "Turkish - supernatural.s01e04.720p.bluray.x264",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b10c52/id/1953433940?format=srt&encoding=UTF-8&season=1&episode=4&lang=pt&id=tt0460681&tok=3.lY_KBM4e9wzUfvk5jLMBrpjCjjBmVQ40AF-oBdNCcVmPL_9iARiCsFkKnMXOuBGbbSPRpfFg3KAgFQS9KW1W-UE9o3h4-vceNYTEUCFQkhrptO2yHR4Td6rQ2K2iyCOP",
+          "mimeType": "application/x-subrip",
+          "language": "pt",
+          "label": "Portuguese - Supernatural.S01E04.720p.BluRay.Rus.Eng",
+          "name": "Portuguese - Supernatural.S01E04.720p.BluRay.Rus.Eng",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/199e0c4d/id/1952361450?format=srt&encoding=UTF-8&season=1&episode=4&lang=es&id=tt0460681&tok=3.JXfwAQoI6fCfkde0bAxMYmDP75_jFwimhDXHd-Hj1F8vX4YXMPvJ8PMkoMpfgoM9rjbRZjksoPGSJQFKyJeR4sbH3Bxdpm7QjNr1xQwT-FP6a1ovHlZGmVn-piigDWBA",
+          "mimeType": "application/x-subrip",
+          "language": "es",
+          "label": "Spanish - Supernatural s01e04",
+          "name": "Spanish - Supernatural s01e04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/198f0c49/id/1952351222?format=srt&encoding=UTF-8&season=1&episode=4&lang=tr&id=tt0460681&tok=3.wbJgkD9s2zhGCZPmyNJBmO9ZXYPVHvcF00y1hOOtreJMNR_XzCTRY-K-ZAtOA8FDM-kJU0m61sRdLEqqImF7Bqdqsj85sTMHYNLMtvMA1Gq9z0-4wp1nlsXSSvQgF2qu",
+          "mimeType": "application/x-subrip",
+          "language": "tr",
+          "label": "Turkish - Supernatural 01x04",
+          "name": "Turkish - Supernatural 01x04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/199d0c4f/id/1952343524?format=srt&encoding=UTF-8&season=1&episode=4&lang=tr&id=tt0460681&tok=3.8VirIQ2bGD-nkAocStHLYzZIexAdyZdLzAKgWYcUJ3O4xVhlE52BnGZW8XsY2ilNdZTgIy5GhrfoiAVtOMSahOgcriBzU1iqfyL2qZZNg386dpiEMSFom5ex6uB5t737",
+          "mimeType": "application/x-subrip",
+          "language": "tr",
+          "label": "Turkish - 1x04--\"Supernatural\" Phantom Traveler",
+          "name": "Turkish - 1x04--\"Supernatural\" Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19920c4d/id/1952204850?format=srt&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.R2MHLc1QmhMrc2srMq2x2z41YiD8297wQbXbDhhG2VTykfS5-uKGiXoUyTQqes1r0BKXvILaVvNswc0lr6AjcHqtO40e9nOeCQbSEtTS0xjLY6hi6DLKyiXTwXG37sdR",
+          "mimeType": "application/x-subrip",
+          "language": "pl",
+          "label": "Polish - Supernatural [1x04] Phantom Traveler (XviD asd)",
+          "name": "Polish - Supernatural [1x04] Phantom Traveler (XviD asd)",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ce0c5e/id/1953298268?format=srt&encoding=UTF-8&season=1&episode=4&lang=el&id=tt0460681&tok=3.YclvpufxK3B4Kvzl0X5tmyEs0CkgXH5N-MM4FTiLOwhkwXUfWWnMnlyatAKEFCpGb-iAbzZeNsGQxFwU_kwP7SWHUhyawgiwqOIh6HZwkmCD4GiPJDR3f6nIqJ0ZJK93",
+          "mimeType": "application/x-subrip",
+          "language": "el",
+          "label": "Greek - Supernatural.S01E04",
+          "name": "Greek - Supernatural.S01E04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a50c4f/id/1953309602?format=srt&encoding=UTF-8&season=1&episode=4&lang=el&id=tt0460681&tok=3.7EK6KE2UTuInFhrM780W-GN7jHwPFxlTN59gCULZizBwkbXQl3HLJx46mndbbO4sq3A0l1xWzEjDeD0bhbnG_2HRwfOjt_mkLPwLZni-i5MU1o20ex90JyUkBQBeNi8p",
+          "mimeType": "application/x-subrip",
+          "language": "el",
+          "label": "Greek - Supernatural_1x04",
+          "name": "Greek - Supernatural_1x04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ae0c54/id/1952348092?format=srt&encoding=UTF-8&season=1&episode=4&lang=bg&id=tt0460681&tok=3.BSOJVlWPxATSNS9Ir3yg-2-8YTZUSyxjrNSlXTF3vxdA2Oxqp_cpAIsnGm8gibab52dPNJDXQ8Okz5kfBK89dTpnbTst8KtnbuXWtXQ1Ed2AGiLIIEUvbHcQQFk4MFvJ",
+          "mimeType": "application/x-subrip",
+          "language": "bg",
+          "label": "Bulgarian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "name": "Bulgarian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b40c51/id/1953644170?format=srt&encoding=UTF-8&season=1&episode=4&lang=bg&id=tt0460681&tok=3.UVaX4QEMRCdgQaoAoR8UL3qSSduX2TjpZzhJD9fqXa6w5G_HNHdEO_F8eqJrspbmWfxXxsovQfbrmwxx8DHl6jgN7Fg3VX8_akvw0P7JMmZMKYAqHLQ4NmsLl0OvkA_F",
+          "mimeType": "application/x-subrip",
+          "language": "bg",
+          "label": "Bulgarian - Supernatural_S01E04",
+          "name": "Bulgarian - Supernatural_S01E04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b70c59/id/1951815639?format=sub&encoding=UTF-8&season=1&episode=4&lang=he&id=tt0460681&tok=3.fLKh650n1gzL1vrw15BB_jqevq4ihS7sYGflTcR2YEH0fPtvEyQeEu1u2Qahhyp4Frq05GFEwTYB4YWG6aHk1AW0CrTQprB5y_LS5L9fa9hzNozJGRLArn2HrLvtnCC3",
+          "mimeType": "text/plain",
+          "language": "he",
+          "label": "Hebrew - supernatural.s01e04.hdtv.xvid-tvl",
+          "name": "Hebrew - supernatural.s01e04.hdtv.xvid-tvl",
+          "format": "sub",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ca0c5f/id/1952583399?format=srt&encoding=UTF-8&season=1&episode=4&lang=sr&id=tt0460681&tok=3.8nVIP1FMF5COCGN7mX2KyHGoaki5VQYL-Y3UxqGQRqjSLq1wzph4qizddVd4mlggJxCmHYCSWzh5LYM6iIiBvhmWNFGzWY-sb-yAZBg57GEGMuQj7DhOpfp5xd8lTaaO",
+          "mimeType": "application/x-subrip",
+          "language": "sr",
+          "label": "Serbian - Supernatural - 01x04 - Phantom Traveler",
+          "name": "Serbian - Supernatural - 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b20c4f/id/1952396120?format=srt&encoding=UTF-8&season=1&episode=4&lang=ro&id=tt0460681&tok=3.-z3ZLWyKA0oPM4PdRvh_c6k7GCOjQqu06Kzp7OjAHYBFJ_dmX64vvkZA4uG-mEoaVbstoHClOwoDqDyTFpBzfAIYA-F5Gz16eiV-KW9CE6h1soKT3xT_VMtRf_qxvZsJ",
+          "mimeType": "application/x-subrip",
+          "language": "ro",
+          "label": "Romanian - Supernatural 1x04 - Phantom Traveler [WwW.FilmeSeriale.Com]",
+          "name": "Romanian - Supernatural 1x04 - Phantom Traveler [WwW.FilmeSeriale.Com]",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a10c4b/id/1952528110?format=srt&encoding=UTF-8&season=1&episode=4&lang=sr&id=tt0460681&tok=3.pS-phedldXn1TT2dbCu7X6AMhOLbVjearm24op-lZO0y4Cmf304LYpz7SSbLlXDHuxg4LUTd_50xaXfWAg7WXkHQO_oidA1B-rGyuFPyXV49oB6Yl8Ee2bI6BNzxC1LE",
+          "mimeType": "application/x-subrip",
+          "language": "sr",
+          "label": "Serbian - supernatural.s01e04.hr.hdtv.xvid.nbs",
+          "name": "Serbian - supernatural.s01e04.hr.hdtv.xvid.nbs",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c60c5a/id/1952582593?format=srt&encoding=UTF-8&season=1&episode=4&lang=cs&id=tt0460681&tok=3.Kh5JspsogpjnP5IRKlCU3rsi29bCB_sevpm-4gBrzS9XmPN2lxOJiyNSWD_C6tZiFxfN9jA8aForEYRX95wDHk2Appoyc501cV2gTO-G-SAWcmflLNAV2LYz1B890TSz",
+          "mimeType": "application/x-subrip",
+          "language": "cs",
+          "label": "Czech - supernatural.s01e04.720p.bluray.x264",
+          "name": "Czech - supernatural.s01e04.720p.bluray.x264",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19bd0c58/id/1952464916?format=srt&encoding=UTF-8&season=1&episode=4&lang=he&id=tt0460681&tok=3.EnKungDkeYuzVw5xUFEooaZA-GTlRtNZlguS1IvhBBvJCusYeGY67rMzUvXIdpY445NOk5lqh3SylDEMW9AxQnkB8mZBVhdH_Mp_k5uJKujhS2cUq_6wR5GNq2f6npil",
+          "mimeType": "application/x-subrip",
+          "language": "he",
+          "label": "Hebrew - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "name": "Hebrew - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a50c51/id/1952249053?format=srt&encoding=UTF-8&season=1&episode=4&lang=hu&id=tt0460681&tok=3.dNys3XfI_TnwF-NFVzxAsBaIDsCQbtk0p_qms2EBgpxu3hsfitSRDhf-N0V-nEurr-NHmp3F_IqJ3ciaPRYR2FswmbhR_foqIqU9v8m-3BGkVmSXbLtN191MzdNIAstn",
+          "mimeType": "application/x-subrip",
+          "language": "hu",
+          "label": "Hungarian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "name": "Hungarian - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19e10c61/id/1952686784?format=srt&encoding=UTF-8&season=1&episode=4&lang=sr&id=tt0460681&tok=3.D9uMWexATIJ0n_pLLxtqUUiuk13pVPpYOKDdJ1QqcJ0tjdi9Qx9Zw3j3P4ItIRxY6GoSNSwR402MNR0gVYzSDGsZ7nfHL_Ef_7swUY1wvkzenMPHdhf_uZAqF_OF0pK8",
+          "mimeType": "application/x-subrip",
+          "language": "sr",
+          "label": "Serbian - S1E04 - Phantom Traveler",
+          "name": "Serbian - S1E04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b00c51/id/1951815640?format=sub&encoding=UTF-8&season=1&episode=4&lang=he&id=tt0460681&tok=3.M8FYaK6x3vB5XZg70Soz67LD9kMGKUS6zB18yfhFMfrza_U1_2z_TaoG8ecpuvzaypYeCg9vLIFPl6jRFJggwYNtKaL2Cmxe_BzGnYydaa3HKHTccRNoR5473t1VGS04",
+          "mimeType": "text/plain",
+          "language": "he",
+          "label": "Hebrew - supernatural.s01e04.hdtv.xvid-tvl",
+          "name": "Hebrew - supernatural.s01e04.hdtv.xvid-tvl",
+          "format": "sub",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c90c60/id/1953419869?format=srt&encoding=UTF-8&season=1&episode=4&lang=hu&id=tt0460681&tok=3.nJ8IIFsOu0xen2zL0Z2TfQpkfH9ZoHS1dvKuNobEioajxqYwKo3FWcj0_graCie0dm9J_UEVCgfpHzuBLvTj_fOJ2cKhqrLjNIy7wcV_v0rIzoEjccqZ6hTSEkMlQ6em",
+          "mimeType": "application/x-subrip",
+          "language": "hu",
+          "label": "Hungarian - Supernatural.S01E04.720p.BluRay.nHD.x264-NhaNc3",
+          "name": "Hungarian - Supernatural.S01E04.720p.BluRay.nHD.x264-NhaNc3",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ae0c51/id/1952555152?format=srt&encoding=UTF-8&season=1&episode=4&lang=tr&id=tt0460681&tok=3.0FPQ9qAXASkxw_obLltLF_Fpdd9sSJGj0swFfMfglTuqgpXk4xVzvdGEnbfbkhQYtBVXZI2XKM6N9ivLg2q7Vny2o2BJxlRv4lvLTjLqVlzr6r9pgV-MusHKoggK_-P9",
+          "mimeType": "application/x-subrip",
+          "language": "tr",
+          "label": "Turkish - 24 season 1-04",
+          "name": "Turkish - 24 season 1-04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a90c57/id/1953035956?format=srt&encoding=UTF-8&season=1&episode=4&lang=cs&id=tt0460681&tok=3.wQBb8sxOt_q5HsrO-eAiMmLC4Q5nEFnnxplPCkQmV5TM7lKPbpkwO_iqbbV6nS-T_Xg7OtEWzf34NSwC5xDowzByYWMnMpGW5bai0H8USBjquav-5BplEH9DlihSLxb7",
+          "mimeType": "application/x-subrip",
+          "language": "cs",
+          "label": "Czech - Supernatural 1x04",
+          "name": "Czech - Supernatural 1x04",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19920c50/id/1952420448?format=srt&encoding=UTF-8&season=1&episode=4&lang=sl&id=tt0460681&tok=3.tRLLCV_3RZz8_vKIAsMRpQ4o2Qp43dFmVJ2hTB3K-R9AxjNggDPHd-Cl7w7GhRBJB1nTT6IK4MGUQ6IwBzw-9SudpyQMkSJrcRAkYk-DqeSo3fPoVnDckk8NN2MNhTTU",
+          "mimeType": "application/x-subrip",
+          "language": "sl",
+          "label": "Slovenian - supernatural.s01e04.720p.bluray.x264-mac",
+          "name": "Slovenian - supernatural.s01e04.720p.bluray.x264-mac",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/198a0c48/id/1952511322?format=srt&encoding=UTF-8&season=1&episode=4&lang=sl&id=tt0460681&tok=3.DEIhWDEcYmpQh9InpyrfP96tlG9qxXUBcqtqJ8yGrw36i3S9oK2guCbZfMrJEpFA-C7WXocI_iILXHyhnpAo5BiDppD5OP56_7AhROA8CgkreJytUhGnwwkaPNIp2aJK",
+          "mimeType": "application/x-subrip",
+          "language": "sl",
+          "label": "Slovenian - Supernatural.104.HDTV.XviD-TVL",
+          "name": "Slovenian - Supernatural.104.HDTV.XviD-TVL",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ad0c52/id/1951924064?format=mpl&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.mzeptqA7YZYeKEBgS0E9BLa5GWViQPwCGkOddaXxSFbHqO9Xxu7lG3JjkwVwMOhstWBDh-Zv6kLuOWDbGtpxpQM5twC5tO_x5AKwaGcdrVnG-5gi4psi4Yx6WcvneQ2Y",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - Supernatural [01x04] Phantom Traveler",
+          "name": "Polish - Supernatural [01x04] Phantom Traveler",
+          "format": "mpl",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/199a0c51/id/1952146084?format=mpl&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.zrQb4R_qykA-p5swzJM4unv0UnnCUUyJn7JX4T-rtCpusMKsS_IOI9cBtopwWveMeK2m7KsPnydItf-dN4RXpe7SKULMvk6-hSke0Ukfhaeiy7FPJKfUG90CYtXa8oW5",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - Supernatural.S01E04.Phantom.Traveler.WS.DVDRip.XviD-SAiNTS.(osloskop.net)",
+          "name": "Polish - Supernatural.S01E04.Phantom.Traveler.WS.DVDRip.XviD-SAiNTS.(osloskop.net)",
+          "format": "mpl",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19be0c5f/id/1952059869?format=mpl&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.fPjGSNbB8OL3xhHSlHZgMt4F4yFOJX32JJOtQF41cBI3lz8-AHtayV5XdI2ZSuziBB6Bc7u90rOho8Zo7Z-F8j0JKDXRhXspmKh94LSzruCXuiIX0xajn2-aVUrfKHMP",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - Supernatural [1x04] Phantom Traveler",
+          "name": "Polish - Supernatural [1x04] Phantom Traveler",
+          "format": "mpl",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19850c49/id/1953014441?format=sub&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.mN75B-cmQtNH7jT4jHdVY6OxWHaqkkwk2RWEEgzaF8tdbQtlKvLyPM0jaXxUwEckPfAMjqVQeVx4ZKIghP0iS2Aqept3AzrOoMYoWU-_QM_zeFDKcEzvpzgl6BVsVAYr",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - Supernatural - 01x04 - Phantom Traveler",
+          "name": "Polish - Supernatural - 01x04 - Phantom Traveler",
+          "format": "sub",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ac0c58/id/1952077178?format=sub&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.Y8Yk8r1oJvtMF15j2ZyFUGoAZ2k-ITYAHEo7GeD2VP1k2jXWcFmUecBZLnhe6d5yFAunbVXoG6knAjL_AapX6y1NdKRgJDUzEhtBrvWDmAV0VHLCb2wuKYwORVDPNvDT",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - Supernatural S01E04",
+          "name": "Polish - Supernatural S01E04",
+          "format": "sub",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c00c5c/id/1952089395?format=mpl&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.coa_5JIxw0Lsdua-FTU1wSat4QxWPolY8z5cM-b0lA5YNK40Soq1kkld_yZwlZRdklfZkAYR00I6RzZA4dLWRa8bqVw2x9xzotF9oMUsUrMfGlGRU-Q1O4V2DGrtV7XY",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - Supernatural - 1x04 - Phantom traveler",
+          "name": "Polish - Supernatural - 1x04 - Phantom traveler",
+          "format": "mpl",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19bd0c54/id/1951960561?format=sub&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.HP8s9Zoec7UUBq0JiaPRPEIrzfPbWhpb1fX1L8QYL_Awb6tU0vkdnOfp8ZPOk-qKKS5UaZJHYQVGGQnclUEJWLf6YhNDp4rJo6LVC-wmR76El8RR7RNs2Gj7oPeEvsLp",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - Supernatural - 01x04 - Phantom Traveler",
+          "name": "Polish - Supernatural - 01x04 - Phantom Traveler",
+          "format": "sub",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a30c51/id/1952056741?format=mpl&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.LxXgGpa6qx0-a69IsJwRUPkTN9ZivTCjhmlBlEQQEqJVVpv9v-tDQX5Qhx8mfRZnqDsDDEQ-kVm7CCogYpK8V5EXDf3fmNasdHbpOcgDHE7VWugjil-OSkPg73FLxwec",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - supernatural_[01x04]_phantom_traveler",
+          "name": "Polish - supernatural_[01x04]_phantom_traveler",
+          "format": "mpl",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b50c54/id/1951934326?format=mpl&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.l_glTuDX9_hpd1EmG3mQP0zu470tYsVnUsBTSM7Nt4_DJQZvzSiILRBc4bCDHDV-bIlOy8oHsvMl7gH2hg6D3E1iPcCmW50ctaM5dRbAs1oEt-cypXoPvyy5-JuH2xyL",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - Supernatural 1x4 Phantom Traveler",
+          "name": "Polish - Supernatural 1x4 Phantom Traveler",
+          "format": "mpl",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c70c56/id/1952768124?format=mpl&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.LbO3GKijvkR_YA3IPCumXLOe9HyDQPxFcLoywgq86xw_60wlnJjzq9HxsxuK5xEAJz5npbFDdj43CcvEPamv9GOONPcnbTjiOmje2iGZtZ1zilOyZ8_3S02uIThMcQzz",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - Supernatural - [1x04] - Phantom Traveler",
+          "name": "Polish - Supernatural - [1x04] - Phantom Traveler",
+          "format": "mpl",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19a20c51/id/1952146804?format=mpl&encoding=UTF-8&season=1&episode=4&lang=pl&id=tt0460681&tok=3.JgZkZISnbFoXCHYQovSeXOskEJrsanomMMfVVkvk_cV5PyYPzosN2Rdc0bNlVTS_O8ipxSSZM98SNTamqODWONzYfaC2GA2fXt4V0zvyMPkmn4U3e_StXFrxIIgeLuXw",
+          "mimeType": "text/plain",
+          "language": "pl",
+          "label": "Polish - 4.txt",
+          "name": "Polish - 4.txt",
+          "format": "mpl",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19e70c5a/id/1957674550?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.QJuH5A5myGucLbkwXS23EkYoEC-666FjAiWCPThjp_uKElWepW4h3ki3mDTWDfZhLacNTVVc9jrkxoWovdga9NKpU0Ggp1D_OAQ_tNQMYthCpB409qIHaAF2Scos_ujT",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English (SDH) - Supernatural S01E04 Phantom Traveler.RCP.DVDRip.HI.cc.en.WB",
+          "name": "English (SDH) - Supernatural S01E04 Phantom Traveler.RCP.DVDRip.HI.cc.en.WB",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19f40c63/id/1957674595?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.yoeikbNxbsos0X5sA4vy7gmP4vgg6GluC4iJ3rDUqWTJRkBGQNGfrvRx4qoC329sjU6Udy-JfXLizr_5uLnt49wSgCTLLtrmQ_0oW2Kt3dqlmioKraQYU46n8hBUyYMP",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural S01E04 Phantom Traveler.RCP.DVDRip.NonHI.cc.en.WB",
+          "name": "English - Supernatural S01E04 Phantom Traveler.RCP.DVDRip.NonHI.cc.en.WB",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19ee0c5f/id/1957674573?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.PI1Wm3btSELs9iXyAKDHpgLAJWYuwP5dx7oJvARew-xVSpvYoZlp8veoNP93LN_fvcmfVY2Nkx1uGRa8KY061RQU1SZ-ny7iLODcu9t5ZdItQpSvCct7WKeGolkA4SXu",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural S01E04 Phantom Traveler.DVDRip.NonHI.cc.en.WB",
+          "name": "English - Supernatural S01E04 Phantom Traveler.DVDRip.NonHI.cc.en.WB",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19e90c5f/id/1957674528?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.GxI5qKtA-troH0Un4IAgBHE36A9zjEeYChLilypQzo_7EerCH8hKgoLA14LQI5wyq9XZz16AeMHWeL8EGUpb-u4JfOQ2oNTv9rf0loY9GHrqeAgIyHKWJeV60B9sRFXN",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English (SDH) - Supernatural S01E04 Phantom Traveler.DVDRip.HI.cc.en.WB",
+          "name": "English (SDH) - Supernatural S01E04 Phantom Traveler.DVDRip.HI.cc.en.WB",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19aa0c4e/id/1954630360?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.Kuvm222mDEVXlPeej_0QnYsCLTSA864D2OHTs_jqmpcWkZAKh6Lbj-dBeKM_mme6q4nK9FH4SfBsLOpur_YnZyg6byvsnCLrh0y2dI8yHA9ZG72RrkL3mfNqJRz9CsOu",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural S01E04 720p- Phantom Traveler",
+          "name": "English - Supernatural S01E04 720p- Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19940c4b/id/1955124043?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.j0TwWdTtT0nCpDUlmg_F9-VAVJiqXOZ5Kl3xVGLvzaErSRn-q4RFRN-ZHiaEnlwpqIMkHDRtFTeoQfSqGO_cOyKdB7PPKmCvVEgiDm8ipwzpN5YQav11HyM_X6Aqkl9O",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural 01x04 - Phantom Traveler",
+          "name": "English - Supernatural 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19980c50/id/1955124039?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.vbVPB3bkx_-7ISr5qum1Rl1IpCakCzQ4G4NC9_gsxuNjNCAFohow_CIPNDeypuV1KtaLp1BF_GzgWOpRErgR93EVwHMsVIymqca997nGTl9Yf-WsZ1Yn1X4Im4nAs3nd",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural 01x04 - Phantom Traveler",
+          "name": "English - Supernatural 01x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19d60c57/id/1958713813?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.dGaOmTG2ncYLPPDE-HnJRBkrJdM7rLbljaXhFTPiP-st0-vPXjWuIwV2B1R15mH7pqHXgKIEajmhxr2qzmRv3GJ_upN-7B4loJq-HIz2SmWUtPEj_n0Eu6h1kMfYz16E",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - S1E04 - Phantom Traveler",
+          "name": "English - S1E04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19b40c4e/id/1954644220?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.T5zPtiU-Kln-YnfuCOvFyGNOpPY1o_k_FpmndFCkMgs1I84dR5b6tA-O_-mVVTF9ByfXr4AHgP9fJFVobL7hAsBA9j0cuUXzF-o5YE4tUN0Q-AvMSqiF1UR1Tx0EUhWS",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - 1x04 - Phantom Traveler",
+          "name": "English - 1x04 - Phantom Traveler",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19c40c5a/id/1953806485?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.DqAzeUVSrwbLwTSGGDkznLuUlugcrm273fo7R5WgpxMXZDaOQ1oeM9QhPYc87ZAJymcvuvWRRiLwG8PTQinvzgUPW0YVEKcFPzPSS3HJ0RKcKw1-RgdEGzTAlbMdfwGl",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural.S01E4.BDRip.XviD.AC3.EngSub",
+          "name": "English - Supernatural.S01E4.BDRip.XviD.AC3.EngSub",
+          "format": "srt",
+          "headers": {}
+        },
+        {
+          "url": "https://sub.wyzie.io/c/19d00c58/id/1954738271?format=srt&encoding=UTF-8&season=1&episode=4&lang=en&id=tt0460681&tok=3.u5BsuoGhvIZvW1ltbcL5Ottmt05_2Jo2qBlNOueaU5HfbN4TulYIiwByMmt4u1K4pRiWEwYjuv9bHPer6J4IJ810S0yYqFmzDjzGLkqEhqAeLYnjEQj0A57t2zni9V18",
+          "mimeType": "application/x-subrip",
+          "language": "en",
+          "label": "English - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "name": "English - Supernatural.S01E04.WS.DVDRip.XviD-SAiNTS",
+          "format": "srt",
+          "headers": {}
+        }
+      ]
+    },
+    "tv:1622:1:1": {
+      "tmdbId": "1622",
+      "type": "tv",
+      "season": 1,
+      "episode": 1,
+      "imdbId": "tt0460681",
+      "credentialId": "510b77de179e5e5b46dcddeb32632438820162064cf35f68f2f53df6f839bdb2",
+      "expires": 1796406815641,
+      "subtitles": []
     }
   }
 }

@@ -18,7 +18,9 @@
   <script defer src="./provider-map.js?v=__ASSET_V__"></script>
 </head>
 <body class="config-page">
-  <button class="btn burger" aria-label="Toggle navigation">☰</button>
+  <button class="btn burger" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+    <i class="bi bi-list" aria-hidden="true"></i>
+  </button>
   <div class="overlay"></div>
   <aside class="sidebar" id="sidebar">
   <div class="brand" aria-label="KiduyuTv Providers">
@@ -26,21 +28,21 @@
     <div class="brand-text"><span class="brand-name">KiduyuTv</span><span class="brand-subtitle">Providers</span></div>
   </div>
   <nav class="nav">
-  <button class="btn nav-item" id="logoutBtn" data-action="logout">Logout</button>
-  <button class="btn nav-item" id="restartBtn" type="button">Restart Server</button>
+  <button class="btn nav-item nav-item--utility" id="logoutBtn" data-action="logout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Logout</span></button>
+  <button class="btn nav-item nav-item--utility" id="restartBtn" type="button"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>Restart Server</span></button>
   <div class="nav-sep" role="separator" aria-hidden="true"></div>
-  <button class="btn nav-item" data-target="panel-status">Server Status</button>
-    <button class="btn nav-item" data-target="panel-logs">Logs</button>
+  <button class="btn nav-item" data-target="panel-status"><i class="bi bi-activity" aria-hidden="true"></i><span>Server Status</span></button>
+    <button class="btn nav-item" data-target="panel-logs"><i class="bi bi-journal-text" aria-hidden="true"></i><span>Logs</span></button>
     <button class="btn nav-item" data-target="panel-endpoints"><i class="bi bi-braces" aria-hidden="true"></i><span>Endpoints</span></button>
-    <button class="btn nav-item" data-target="panel-provider-map">Provider Map</button>
-    <button class="btn nav-item" data-target="panel-core">Core</button>
-    <button class="btn nav-item" data-target="panel-quality">Quality / Filters</button>
-    <button class="btn nav-item" data-target="panel-keys">Keys</button>
-    <button class="btn nav-item" data-target="panel-febbox">FebBox / PStream</button>
-    <button class="btn nav-item" data-target="panel-outbound">Outbound connection</button>
-    <button class="btn nav-item" data-target="panel-moviebox">MovieBox</button>
-  <button class="btn nav-item" data-target="panel-advanced">Advanced</button>
-    <button class="btn nav-item" data-target="panel-live">Live Config</button>
+    <button class="btn nav-item" data-target="panel-provider-map"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Provider Map</span></button>
+    <button class="btn nav-item" data-target="panel-core"><i class="bi bi-sliders" aria-hidden="true"></i><span>Core</span></button>
+    <button class="btn nav-item" data-target="panel-quality"><i class="bi bi-camera-video" aria-hidden="true"></i><span>Quality / Filters</span></button>
+    <button class="btn nav-item" data-target="panel-keys"><i class="bi bi-key" aria-hidden="true"></i><span>Keys</span></button>
+    <button class="btn nav-item" data-target="panel-febbox"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i><span>FebBox / PStream</span></button>
+    <button class="btn nav-item" data-target="panel-outbound"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Outbound connection</span></button>
+    <button class="btn nav-item" data-target="panel-moviebox"><i class="bi bi-collection-play" aria-hidden="true"></i><span>MovieBox</span></button>
+  <button class="btn nav-item" data-target="panel-advanced"><i class="bi bi-gear" aria-hidden="true"></i><span>Advanced</span></button>
+    <button class="btn nav-item" data-target="panel-live"><i class="bi bi-file-earmark-code" aria-hidden="true"></i><span>Live Config</span></button>
       <div class="grow"></div>
     </nav>
   </aside>
@@ -50,56 +52,87 @@
   <div id="tmdbMissingBanner" class="alert warning" style="display:none;">No TMDB API Keys configured. Metadata-dependent providers (Showbox, 4khdhub) may degrade.</div>
     <form id="cfgForm" onsubmit="return false;" class="panels">
       <section id="panel-status" class="panel">
-        <h1>Server Status<button class="btn btn-outline-primary" style="margin-left: 1rem;" id="refreshStatusBtn" type="button">Refresh Status</button></h1>
-        <div class="status-grid">
-          <div class="status-block">
-            <h2>Metrics</h2>
-            <pre id="statusMetrics" class="status-pre">loading...</pre>
+        <header class="status-page-header">
+          <div class="status-page-title">
+            <span class="status-page-title__icon" aria-hidden="true"><i class="bi bi-activity"></i></span>
+            <div>
+              <p class="status-eyebrow">System overview</p>
+              <h1>Server Status</h1>
+              <p class="status-page-description">Live service metrics and provider availability.</p>
+            </div>
           </div>
-          <div class="status-block">
-            <h2>Providers</h2>
-            <div class="field" style="margin-bottom:.75rem;">
-              <label for="providerCheckType">MoviesTv provider check type<p class="hint">Choose whether MoviesTv providers are checked against a movie or a specific TV episode.</p></label>
-              <div style="display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;">
-                <select class="form-control" id="providerCheckType" style="width:auto;">
+          <button class="btn btn-outline-primary status-refresh" id="refreshStatusBtn" type="button">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>Refresh status</span>
+          </button>
+        </header>
+        <div class="status-metrics" id="statusMetrics" aria-live="polite">
+          <div class="status-metric status-metric--loading"></div>
+          <div class="status-metric status-metric--loading"></div>
+          <div class="status-metric status-metric--loading"></div>
+          <div class="status-metric status-metric--loading"></div>
+        </div>
+        <section class="status-block status-providers-block">
+          <header class="status-section-header">
+            <div>
+              <h2><i class="bi bi-collection-play" aria-hidden="true"></i> Providers</h2>
+              <p>Configure a test title, then run a functional check against enabled providers.</p>
+            </div>
+            <span class="status-provider-total" id="statusProviderTotal">Loading providers</span>
+          </header>
+          <div class="status-provider-controls">
+            <div class="status-check-field">
+              <label for="providerCheckType">Movies &amp; TV check</label>
+              <p class="hint">Choose a movie or a specific TV episode.</p>
+              <div class="status-check-control">
+                <select class="form-control" id="providerCheckType">
                   <option value="movie">Movie</option>
                   <option value="series">TV show</option>
                 </select>
-                <span id="providerCheckMovieRow" style="display:flex; align-items:center; gap:.5rem;">
-                  <label for="providerCheckTmdbId" class="mb-0">TMDB ID</label>
-                  <input class="form-control" type="text" inputmode="numeric" id="providerCheckTmdbId" placeholder="278" style="width:7rem;" />
+                <span id="providerCheckMovieRow" class="status-check-inline">
+                  <label for="providerCheckTmdbId">TMDB ID</label>
+                  <input class="form-control" type="text" inputmode="numeric" id="providerCheckTmdbId" placeholder="278" />
                   <button class="btn btn-outline-primary" id="saveProviderCheckTmdbBtn" type="button">Save</button>
                 </span>
               </div>
-              <div id="providerCheckSeriesRow" style="display:none; align-items:center; gap:.5rem; flex-wrap:wrap; margin-top:.5rem;">
-                <label for="providerCheckSeriesTmdbId" class="mb-0">TMDB ID</label>
-                <input class="form-control" type="text" inputmode="numeric" id="providerCheckSeriesTmdbId" placeholder="1396" style="width:7rem;" />
-                <label for="providerCheckSeason" class="mb-0">Season</label>
-                <input class="form-control" type="text" inputmode="numeric" id="providerCheckSeason" placeholder="1" style="width:4.5rem;" />
-                <label for="providerCheckEpisode" class="mb-0">Episode</label>
-                <input class="form-control" type="text" inputmode="numeric" id="providerCheckEpisode" placeholder="1" style="width:4.5rem;" />
+              <div id="providerCheckSeriesRow" class="status-check-inline status-check-inline--series" style="display:none;">
+                <label for="providerCheckSeriesTmdbId">TMDB ID</label>
+                <input class="form-control" type="text" inputmode="numeric" id="providerCheckSeriesTmdbId" placeholder="1396" />
+                <label for="providerCheckSeason">Season</label>
+                <input class="form-control status-number-input" type="text" inputmode="numeric" id="providerCheckSeason" placeholder="1" />
+                <label for="providerCheckEpisode">Episode</label>
+                <input class="form-control status-number-input" type="text" inputmode="numeric" id="providerCheckEpisode" placeholder="1" />
                 <button class="btn btn-outline-primary" id="saveProviderCheckSeriesBtn" type="button">Save</button>
               </div>
-              <p class="hint" id="providerCheckTypeHint">Movie used to check MoviesTv providers (e.g. 278 = Shawshank Redemption).</p>
+              <p class="hint status-check-hint" id="providerCheckTypeHint">Movie used to check MoviesTv providers (e.g. 278 = Shawshank Redemption).</p>
             </div>
-            <div class="field">
-              <label for="animeProviderCheckTmdbId">Anime provider check TMDB movie ID</label>
-              <div style="display:flex; align-items:center; gap:.5rem;">
-                <input class="form-control" type="text" inputmode="numeric" id="animeProviderCheckTmdbId" value="1363974" style="max-width:14rem;" />
+            <div class="status-check-field status-anime-check">
+              <label for="animeProviderCheckTmdbId">Anime check title</label>
+              <p class="hint">A movie ID is used; no season or episode is sent.</p>
+              <div class="status-check-control">
+                <input class="form-control" type="text" inputmode="numeric" id="animeProviderCheckTmdbId" value="1363974" />
                 <button class="btn btn-outline-primary" id="saveAnimeProviderCheckTmdbBtn" type="button">Save</button>
               </div>
-              <p class="hint">Saved movie used for Anime-category checks. No season or episode is sent, so the anime endpoint checks a movie.</p>
             </div>
-            <button class="btn btn-outline-primary" style="margin-bottom: 1rem;" id="runProviderChecksBtn" type="button">Run Provider Functional Checks</button>
-            <span style="margin-left: .5rem; margin-bottom: 1rem;" id="providerCheckSummary" class="hint"></span>
+          </div>
+          <div class="status-run-row">
+            <button class="btn primary" id="runProviderChecksBtn" type="button">
+              <i class="bi bi-play-fill" aria-hidden="true"></i> Run provider checks
+            </button>
+            <span id="providerCheckSummary" class="status-check-summary" role="status" aria-live="polite"></span>
+          </div>
+          <div class="status-provider-toolbar">
+            <label class="provider-filter-toggle" for="hideDisabledStatusProviders">
+              <input id="hideDisabledStatusProviders" type="checkbox" />
+              <span class="provider-filter-toggle__track" aria-hidden="true"></span>
+              <span class="provider-filter-toggle__label">Hide disabled providers</span>
+            </label>
+            <span id="statusProviderFilterStatus" class="status-provider-filter-status" role="status" aria-live="polite"></span>
+          </div>
+          <p id="statusProvidersEmpty" class="status-providers-empty" hidden>No enabled providers to show.</p>
+          <div class="status-provider-list-wrap">
             <div id="statusProvidersEnhanced" class="providers-table" aria-live="polite"></div>
           </div>
-          <div class="status-block wide">
-            <h2>Endpoints</h2>
-            <pre id="statusEndpoints" class="status-pre">loading...</pre>
-          </div>
-        </div>
-        
+        </section>
       </section>
       <section id="panel-endpoints" class="panel">
         <div class="endpoints-header">
@@ -130,7 +163,7 @@
         </div>
       </section>
       <section id="panel-core" class="panel">
-        <h1>Core Settings</h1>
+        <h1><i class="bi bi-sliders panel-title-icon" aria-hidden="true"></i><span>Core Settings</span></h1>
         <div class="field"><label>API Port<p class="hint">Provider enable/disable & feature flags apply immediately. Click toggles to enable (highlighted) or disable (dim).</p><input class="form-control" type="text" name="port" placeholder="8787" /></label></div>
         <div class="field"><label>Default Region<p class="hint">This is best left set to auto/none.</p>
           <select class="form-select" name="defaultRegion">
@@ -148,14 +181,26 @@
             <option value="SZ">China</option>
           </select>
         </label></div>
-        <div class="field"><label>Providers (Enable + Default)<p class="hint">Click power icon to enable/disable, star to mark as default. If no defaults selected all enabled providers aggregate.</p>
+        <div class="field provider-field">
+          <div class="provider-field-heading">
+            <span class="provider-field-title">Providers</span>
+            <p class="hint">Enable providers and mark defaults. If no defaults are selected, all enabled providers are used.</p>
+          </div>
+          <div class="provider-matrix-toolbar">
+            <label class="provider-filter-toggle" for="hideDisabledProviders">
+              <input id="hideDisabledProviders" type="checkbox" />
+              <span class="provider-filter-toggle__track" aria-hidden="true"></span>
+              <span class="provider-filter-toggle__label">Hide disabled providers</span>
+            </label>
+            <span id="providerMatrixFilterStatus" class="provider-matrix-count" role="status" aria-live="polite"></span>
+          </div>
           <div id="providerMatrix" class="provider-matrix row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3" aria-live="polite"></div>
+          <p id="providerMatrixEmpty" class="provider-matrix-empty" hidden>No enabled providers to show.</p>
           <input type="hidden" name="defaultProviders" />
-        </label>
         </div>
       </section>
       <section id="panel-quality" class="panel">
-        <h1>Quality & Filtering</h1>
+        <h1><i class="bi bi-camera-video panel-title-icon" aria-hidden="true"></i><span>Quality & Filtering</span></h1>
         <div class="field quality-group"><label>Minimum Quality<p class="hint">Preset radios serialize to a simple string. Custom & advanced modes use the JSON fields.</p>
           <div class="quality-presets" id="qualityPresets">
             <label class="q-item"><input type="radio" name="qualityPreset" value="all"> <span>All</span></label>
@@ -182,7 +227,7 @@
         </div>
       </section>
       <section id="panel-keys" class="panel">
-        <h1>API Keys</h1>
+        <h1><i class="bi bi-key panel-title-icon" aria-hidden="true"></i><span>API Keys</span></h1>
         <div class="field"><label>TMDB API Keys<p class="hint">Add multiple TMDB API keys. They rotate randomly per request to spread usage.</p>
           <div class="key-add-row">
             <input class="form-control" id="tmdbKeyInput" type="text" placeholder="Enter TMDB key" autocomplete="off" />
@@ -208,7 +253,7 @@
         </label></div>
       </section>
       <section id="panel-febbox" class="panel">
-        <h1>FebBox / PStream</h1>
+        <h1><i class="bi bi-cloud-arrow-down panel-title-icon" aria-hidden="true"></i><span>FebBox / PStream</span></h1>
         <p class="hint">ShowBox fetches content from a cloud storage provider called FebBox. Each FebBox user gets 100GB/month of fast streaming before speeds are reduced.</p>
         <a class="hint" style="margin-bottom: 1rem;" href="https://febbox.com">Febbox Website</a>
         <div class="field"><label>FebBox Cookies<p class="hint">Add multiple FebBox ui tokens. They will rotate / be evaluated. Removal updates overrides after saving.</p>
@@ -255,7 +300,7 @@
 </ol>
       </section>
       <section id="panel-outbound" class="panel">
-        <h1>Outbound connection</h1>
+        <h1><i class="bi bi-shield-check panel-title-icon" aria-hidden="true"></i><span>Outbound connection</span></h1>
         <p class="hint">Configure provider-specific outbound proxies. Providers can share the downloaded proxy list while keeping independent enable settings and proxy selections.</p>
         <div class="moviebox-proxy-card proxy-automation-card">
           <div class="moviebox-proxy-card__top">
@@ -666,7 +711,7 @@
         </div>
       </section>
       <section id="panel-moviebox" class="panel">
-        <h1>MovieBox Settings</h1>
+        <h1><i class="bi bi-collection-play panel-title-icon" aria-hidden="true"></i><span>MovieBox Settings</span></h1>
         <p class="hint">Choose which resolutions, audio versions, and subtitle tracks the MovieBox provider returns. Changes are saved to <code>utils/user-config.json</code> and <code>.env</code>.</p>
         <div id="movieboxSettingsControls" aria-live="polite">
           <p class="hint">Loading MovieBox settings...</p>
@@ -677,7 +722,7 @@
         </div>
       </section>
       <section id="panel-advanced" class="panel">
-        <h1>Advanced & Providers</h1>
+        <h1><i class="bi bi-gear panel-title-icon" aria-hidden="true"></i><span>Advanced & Providers</span></h1>
         <p class="hint">These settings allow you to customize the behavior of the api and will effect timings.</p>
         <div class="field adv-flag-grid" id="advFlags" aria-label="Core Feature Flags">
           <label class="adv-flag-item"><input type="checkbox" name="adv_disableCache" value="1" /> <span>Disable Cache</span></label>
@@ -685,14 +730,14 @@
           <label class="adv-flag-item"><input type="checkbox" name="adv_disable4khdhubValidation" value="1" /> <span>Disable 4KHDHub Validation</span></label>
           <label class="adv-flag-item"><input type="checkbox" name="adv_enableProxy" value="1" /> <span>Enable Stream Proxy</span></label>
         </div>
-        <h1>Paths</h1>
+        <h2><i class="bi bi-folder2-open panel-title-icon" aria-hidden="true"></i> Paths</h2>
         <p class="hint">Provider enable/disable & feature flags apply immediately. Click toggles to enable (highlighted) or disable (dim).</p>
         <div class="adv-group">
           <div class="field small"><label>Showbox Cache Dir <input class="form-control" type="text" name="adv_showboxCacheDir" placeholder="/data/showbox-cache"/></label></div>
         </div>
       </section>
       <section id="panel-live" class="panel">
-        <h1>Live Configuration</h1>
+        <h1><i class="bi bi-file-earmark-code panel-title-icon" aria-hidden="true"></i><span>Live Configuration</span></h1>
         <h2>Merged</h2>
         <p class="hint">This section shows the currently active configuration, including all merged settings from various sources.</p>
         <pre id="currentCfg">loading...</pre>
@@ -740,7 +785,7 @@
         <div id="providerMapList" class="provider-map" aria-live="polite"></div>
       </section>
       <section id="panel-logs" class="panel">
-        <h1>Console Logs</h1>
+        <h1><i class="bi bi-journal-text panel-title-icon" aria-hidden="true"></i><span>Console Logs</span></h1>
         <div class="console-log-toolbar">
           <p id="consoleLogStatus" class="hint" aria-live="polite">Loading console logs...</p>
           <div class="d-flex flex-wrap align-items-center gap-2">
