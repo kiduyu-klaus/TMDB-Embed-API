@@ -12,7 +12,7 @@ const BASE_URL = 'https://bingebang.st';
 const TMDB_API = 'https://api.themoviedb.org/3';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36';
 const PROXY_LIST_PATH = path.join(__dirname, '..', 'utils', 'vidfast-proxies.json');
-const PREFERRED_PROXY = 'http://4.144.146.21:80';
+const PREFERRED_PROXY = 'http://202.150.89.244:3128';
 const PROXY_PROBE_URL = 'https://httpbin.org/ip';
 const PROXY_PROBE_TIMEOUT_MS = 1500;
 const PROXY_PROBE_LIMIT = 100;
@@ -89,7 +89,14 @@ async function selectBingebangProxy() {
                 return agent;
             }
         } catch (error) {
-            diagnostics.log('proxy.probe.failed', { proxy: proxyUrl, label, error: error.code || error.name });
+            diagnostics.log('proxy.probe.failed', {
+                proxy: proxyUrl,
+                label,
+                error: error && (error.code || error.name),
+                message: error && error.message,
+                causeCode: error && error.cause && (error.cause.code || error.cause.name),
+                causeMessage: error && error.cause && error.cause.message
+            });
         }
         try {
             await agent.close();

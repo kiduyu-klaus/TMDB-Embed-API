@@ -94,6 +94,8 @@ async function fetchSources(slug, episode, provider, lang) {
             .map(s => ({
                 url: `${BKY_BASE}/stream/${s.file}`,
                 language: s.label || "Subtitle",
+                mimeType: "text/vtt",
+                format: "vtt",
                 headers: S_HEADERS,
             }));
 

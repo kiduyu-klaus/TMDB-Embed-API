@@ -6,15 +6,15 @@
 
   var diagnostics = require('../utils/providerTrace').createProviderTrace('super_barbarian');
 
-  const { config } = require('../utils/config');
-  const proxy = require('../utils/providerProxy').createProviderProxy({
+  var { config } = require('../utils/config');
+  var proxy = require('../utils/providerProxy').createProviderProxy({
     provider: 'Barbarian',
     config: config,
     settingKey: 'barbarianProxyEnabled',
     tracedFetch: diagnostics.fetch,
     bypassOrigins: ['https://api.themoviedb.org']
   });
-  const fetch = proxy.fetch;
+  var fetch = proxy.fetch;
 
   var API = 'https://api.framextv.tech';
 

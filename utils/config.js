@@ -2,6 +2,7 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const { normalizeTokenHash } = require('./streamToken');
+const { normalizeProviderMap } = require('./providerMap');
 // Relocated user-config.json into utils directory; maintain backward-compatible fallback
 const NEW_OVERRIDE_PATH = path.join(process.cwd(), 'utils', 'user-config.json');
 const LEGACY_OVERRIDE_PATH = path.join(process.cwd(), 'user-config.json');
@@ -197,6 +198,10 @@ function normalizeConfig(base) {
   if (!cfg.streamTokenHash && cfg.STREAM_TOKEN_HASH) cfg.streamTokenHash = cfg.STREAM_TOKEN_HASH;
   cfg.streamTokenHash = normalizeTokenHash(cfg.streamTokenHash);
   delete cfg.STREAM_TOKEN_HASH;
+  // Provider -> media category map. Overridable from the admin panel; unknown
+  // providers are dropped and any provider left without a valid category falls
+  // back to its shipped default.
+  cfg.providerMap = normalizeProviderMap(cfg.providerMap, getProviderNames());
   return cfg;
 }
 

@@ -132,6 +132,45 @@ var require_extractors = __commonJS({
   }
 });
 
+function normalizeKickassSubtitle(url, label, headers) {
+  const value = String(url || "");
+  const isAss = /\.(?:ass|ssa)(?:[?#]|$)/i.test(value);
+  const isSrt = /\.srt(?:[?#]|$)/i.test(value);
+  const isVtt = /\.vtt(?:[?#]|$)/i.test(value);
+  return {
+    url: value,
+    lang: label || "Unknown",
+    ...(isAss ? { mimeType: "text/x-ssa", format: "ass" } : {}),
+    ...(isSrt ? { mimeType: "application/x-subrip", format: "srt" } : {}),
+    ...(isVtt ? { mimeType: "text/vtt", format: "vtt" } : {}),
+    headers: { ...headers },
+  };
+}
+
+function extractKickassSubtitles(pageText, headers) {
+  const propsMatch = pageText.match(/props="([^"]+)"/);
+  if (!propsMatch) return [];
+  try {
+    const unescaped = propsMatch[1]
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
+    const json = JSON.parse(unescaped);
+    const entries = json.subtitles && json.subtitles[1];
+    if (!Array.isArray(entries)) return [];
+    return entries.flatMap(sub => {
+      if (!sub || !sub[1]) return [];
+      const src = sub[1].src && sub[1].src[1];
+      const name = sub[1].name && sub[1].name[1];
+      return src ? [normalizeKickassSubtitle(src, name, headers)] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
 // src/providers/kickassanime.js
 var BASE_URL = "https://kaa.lt";
 var TMDB_API_KEY = "1865f43a0549ca50d341dd9ab8b29f49";
@@ -206,6 +245,7 @@ function getStreams(tmdbId, mediaType, season, episode) {
             };
             const pageResp = yield fetch(server.src, { headers: serverHeaders, skipSizeCheck: true });
             const pageText = yield pageResp.text();
+            const subtitles = extractKickassSubtitles(pageText, serverHeaders);
             const m3u8Match = pageText.match(/(https?:)?\/\/[^\s"'<>]+\.m3u8/i);
             if (m3u8Match) {
               const m3u8Url = m3u8Match[0].startsWith("//") ? "https:" + m3u8Match[0] : m3u8Match[0];
@@ -213,7 +253,7 @@ function getStreams(tmdbId, mediaType, season, episode) {
                 url: m3u8Url,
                 quality: "1080p",
                 title: `KickassAnime ${server.name}`,
-                subtitles: [],
+                subtitles,
                 headers: { ...serverHeaders }
               });
               continue;
@@ -225,17 +265,7 @@ function getStreams(tmdbId, mediaType, season, episode) {
               const manifests = json.manifest;
               if (manifests && manifests[1]) {
                 const videoUrl = "https:" + manifests[1];
-                const subtitles = [];
-                if (json.subtitles && json.subtitles[1]) {
-                  for (const sub of json.subtitles[1]) {
-                    if (sub && sub[1]) {
-                      const src = sub[1].src && sub[1].src[1];
-                      const name = sub[1].name && sub[1].name[1];
-                      if (src)
-                        subtitles.push({ url: src, lang: name || "Unknown", headers: { ...serverHeaders } });
-                    }
-                  }
-                }
+                const subtitles = extractKickassSubtitles(pageText, serverHeaders);
                 streams.push({
                   url: videoUrl,
                   quality: "1080p",

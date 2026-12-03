@@ -150,7 +150,6 @@ let onSettings;
 function loadProvider() {
     prepareTmdbShim();
 
-    
     provider = require("./providers/moviebox.js");
 
     ({ getStreams, onSettings } = provider);

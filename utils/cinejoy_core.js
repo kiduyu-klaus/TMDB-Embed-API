@@ -24,7 +24,8 @@ const __spreadValues = (a, b) => {
     if (__hasOwnProp.call(b, prop)) __defNormalProp(a, prop, b[prop]);
   if (__getOwnPropSymbols)
     for (const propSym of __getOwnPropSymbols(b)) {
-      if (__propIsEnum.call(b, propSym)) __defNormalProp(a, propSym, b[propSym]);
+      if (__propIsEnum.call(b, propSym))
+        __defNormalProp(a, propSym, b[propSym]);
     }
   return a;
 };
@@ -116,7 +117,9 @@ function withTimeout(factory, ms, label) {
   const timer = setTimeout(() => {
     try {
       controller.abort(new Error(`${label} timeout ${ms}ms`));
-    } catch { /* empty */ }
+    } catch {
+      /* empty */
+    }
   }, ms);
   return Promise.resolve()
     .then(() => factory(controller.signal))
@@ -676,7 +679,9 @@ function fetchOpenSubtitles(
         }
         if (tracks.length > 0) return tracks;
       }
-    } catch (e) { /* empty */ }
+    } catch (e) {
+      /* empty */
+    }
     try {
       const cleanId = String(imdbId).replace(/^tt/, "");
       const hasEpisode = Boolean(isTv && season && episode);
@@ -720,7 +725,9 @@ function fetchOpenSubtitles(
         }
         return tracks;
       }
-    } catch (e) { /* empty */ }
+    } catch (e) {
+      /* empty */
+    }
     return [];
   });
 }
@@ -1413,7 +1420,9 @@ function decodeUtf8(bytes) {
   if (typeof TextDecoder !== "undefined") {
     try {
       return new TextDecoder("utf-8").decode(bytes);
-    } catch (e) { /* empty */ }
+    } catch (e) {
+      /* empty */
+    }
   }
   if (typeof Buffer !== "undefined") {
     return Buffer.from(bytes).toString("utf8");
@@ -1569,13 +1578,19 @@ function sealWithWasm(path, payloadJson) {
     } finally {
       try {
         dealloc(s, n.length);
-      } catch (e) { /* empty */ }
+      } catch (e) {
+        /* empty */
+      }
       try {
         dealloc(a, m.length);
-      } catch (e) { /* empty */ }
+      } catch (e) {
+        /* empty */
+      }
       try {
         dealloc(r, p);
-      } catch (e) { /* empty */ }
+      } catch (e) {
+        /* empty */
+      }
     }
   });
 }
@@ -1954,7 +1969,9 @@ function getStreamsForServers(
                             });
                           }
                         }
-                      } catch (e) { /* empty */ }
+                      } catch (e) {
+                        /* empty */
+                      }
                       parsedFromResolver.push({
                         name: streamLabel(serverDisplayName, "Auto (Adaptive)"),
                         title: streamLabel(
@@ -2058,16 +2075,22 @@ function getStreamsForServers(
               diagnostics,
             );
             const gatewayUrl = `${apiHost}/g`;
-            const res = yield tracedFetch(diagnostics, gatewayUrl, {
-              method: "POST",
-              body: sealed.body,
-              headers: {
-                "Content-Type": "application/octet-stream",
-                Origin: playbackOrigin,
-                Referer: playbackReferer,
-                "User-Agent": HEADERS["User-Agent"],
-              },
-            });
+            const res = yield withTimeout(
+              (signal) =>
+                tracedFetch(diagnostics, gatewayUrl, {
+                  method: "POST",
+                  body: sealed.body,
+                  headers: {
+                    "Content-Type": "application/octet-stream",
+                    Origin: playbackOrigin,
+                    Referer: playbackReferer,
+                    "User-Agent": HEADERS["User-Agent"],
+                  },
+                  signal,
+                }),
+              REQUEST_TIMEOUT_MS,
+              `gateway ${server}`,
+            );
             if (diagnostics)
               diagnostics.log("gateway.response", {
                 server,
@@ -2120,9 +2143,15 @@ function getStreamsForServers(
               }
               if (type2 === "hls" && playlist) {
                 try {
-                  const m3u8Res = yield tracedFetch(diagnostics, playlist, {
-                    headers: streamHeaders,
-                  });
+                  const m3u8Res = yield withTimeout(
+                    (signal) =>
+                      tracedFetch(diagnostics, playlist, {
+                        headers: streamHeaders,
+                        signal,
+                      }),
+                    REQUEST_TIMEOUT_MS,
+                    `playlist ${server}`,
+                  );
                   if (m3u8Res.ok) {
                     const m3u8Text = yield m3u8Res.text();
                     const variants = parseHlsVariants(m3u8Text, playlist);

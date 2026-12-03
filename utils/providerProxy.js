@@ -85,7 +85,14 @@ function createProviderProxy({ provider, config, settingKey, preferredSettingKey
                     return agent;
                 }
             } catch (error) {
-                logEvent('proxy.probe.failed', { proxy: candidateUrl, label, error: error.code || error.name });
+                logEvent('proxy.probe.failed', {
+                    proxy: candidateUrl,
+                    label,
+                    error: error && (error.code || error.name),
+                    message: error && error.message,
+                    causeCode: error && error.cause && (error.cause.code || error.cause.name),
+                    causeMessage: error && error.cause && error.cause.message
+                });
             }
             try {
                 await agent.close();

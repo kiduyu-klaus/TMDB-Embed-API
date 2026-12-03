@@ -7,10 +7,15 @@
   <link rel="apple-touch-icon" href="./assets/kiduyutv-providers-icon.png" />
   <link rel="stylesheet" href="./vendor/bootstrap/bootstrap.min.css" />
   <link rel="stylesheet" href="./vendor/bootstrap-icons/bootstrap-icons.min.css" />
-  <link rel="stylesheet" href="./style.css" />
-  <link rel="stylesheet" href="./material.css" />
-  <link rel="stylesheet" href="./bootstrap-config.css" />
-  <script defer src="./index.js"></script>
+  <link rel="stylesheet" href="./style.css?v=__ASSET_V__" />
+  <link rel="stylesheet" href="./material.css?v=__ASSET_V__" />
+  <link rel="stylesheet" href="./bootstrap-config.css?v=__ASSET_V__" />
+  <script defer src="./index.js?v=__ASSET_V__"></script>
+  <!-- Provider Map panel: self-contained, so a cached/older index.js cannot
+       leave the panel empty. __ASSET_V__ is replaced by the server with a
+       token derived from the admin assets, which defeats browser and CDN
+       caching of the admin UI. -->
+  <script defer src="./provider-map.js?v=__ASSET_V__"></script>
 </head>
 <body class="config-page">
   <button class="btn burger" aria-label="Toggle navigation">☰</button>
@@ -26,6 +31,7 @@
   <div class="nav-sep" role="separator" aria-hidden="true"></div>
   <button class="btn nav-item" data-target="panel-status">Server Status</button>
     <button class="btn nav-item" data-target="panel-logs">Logs</button>
+    <button class="btn nav-item" data-target="panel-provider-map">Provider Map</button>
     <button class="btn nav-item" data-target="panel-core">Core</button>
     <button class="btn nav-item" data-target="panel-quality">Quality / Filters</button>
     <button class="btn nav-item" data-target="panel-keys">Keys</button>
@@ -271,8 +277,7 @@
               <a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">
                 ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
               </a>
-              <p class="moviebox-proxy-card__description">When enabled below, the preferred proxy is checked first. If unavailable or disabled, MovieBox probes its own downloaded list in sequence and uses the first proxy that passes.</p>
-              <label class="moviebox-proxy-toggle" id="movieboxPreferredProxyEnabledLabel"><input id="movieboxPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label>
+              <p class="moviebox-proxy-card__description">The preferred proxy is checked first. If unavailable, MovieBox probes its own downloaded list in sequence and uses the first proxy that passes.</p>
             </div>
             <div class="moviebox-proxy-card__actions">
               <p class="moviebox-proxy-status" id="movieboxProxyStatus" role="status" aria-live="polite">No proxy selected yet.</p>
@@ -309,8 +314,7 @@
               <a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">
                 ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
               </a>
-              <p class="moviebox-proxy-card__description">When enabled below, VidFast checks the preferred proxy first, then probes candidates from its own downloaded list.</p>
-              <label class="moviebox-proxy-toggle" id="vidfastPreferredProxyEnabledLabel"><input id="vidfastPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label>
+              <p class="moviebox-proxy-card__description">VidFast checks the preferred proxy first, then probes candidates from its own downloaded list.</p>
             </div>
             <div class="moviebox-proxy-card__actions">
               <p class="moviebox-proxy-status" id="vidfastProxyStatus" role="status" aria-live="polite">No proxy selected yet.</p>
@@ -347,8 +351,7 @@
               <a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">
                 ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
               </a>
-              <p class="moviebox-proxy-card__description">When enabled below, VidRock checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast.</p>
-              <label class="moviebox-proxy-toggle" id="vidrockPreferredProxyEnabledLabel"><input id="vidrockPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label>
+              <p class="moviebox-proxy-card__description">VidRock checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast.</p>
             </div>
             <div class="moviebox-proxy-card__actions">
               <p class="moviebox-proxy-status" id="vidrockProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p>
@@ -385,8 +388,7 @@
               <a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">
                 ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
               </a>
-              <p class="moviebox-proxy-card__description">When enabled below, Vidy checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast.</p>
-              <label class="moviebox-proxy-toggle" id="vidyPreferredProxyEnabledLabel"><input id="vidyPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label>
+              <p class="moviebox-proxy-card__description">Vidy checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast.</p>
             </div>
             <div class="moviebox-proxy-card__actions">
               <p class="moviebox-proxy-status" id="vidyProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p>
@@ -423,8 +425,7 @@
               <a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">
                 ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
               </a>
-              <p class="moviebox-proxy-card__description">When enabled below, BingeBang checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast and Vidy.</p>
-              <label class="moviebox-proxy-toggle" id="bingebangPreferredProxyEnabledLabel"><input id="bingebangPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label>
+              <p class="moviebox-proxy-card__description">BingeBang checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast and Vidy.</p>
             </div>
             <div class="moviebox-proxy-card__actions">
               <p class="moviebox-proxy-status" id="bingebangProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p>
@@ -461,8 +462,7 @@
               <a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">
                 ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
               </a>
-              <p class="moviebox-proxy-card__description">When enabled below, Videasy checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast and the other providers.</p>
-              <label class="moviebox-proxy-toggle" id="videasyPreferredProxyEnabledLabel"><input id="videasyPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label>
+              <p class="moviebox-proxy-card__description">Videasy checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast and the other providers.</p>
             </div>
             <div class="moviebox-proxy-card__actions">
               <p class="moviebox-proxy-status" id="videasyProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p>
@@ -499,8 +499,7 @@
               <a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">
                 ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
               </a>
-              <p class="moviebox-proxy-card__description">When enabled below, Vidlove checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast and the other providers.</p>
-              <label class="moviebox-proxy-toggle" id="vidlovePreferredProxyEnabledLabel"><input id="vidlovePreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label>
+              <p class="moviebox-proxy-card__description">Vidlove checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list used by VidFast and the other providers.</p>
             </div>
             <div class="moviebox-proxy-card__actions">
               <p class="moviebox-proxy-status" id="vidloveProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p>
@@ -537,8 +536,7 @@
               <a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">
                 ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
               </a>
-              <p class="moviebox-proxy-card__description">When enabled below, Superstream checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list shared by the other providers.</p>
-              <label class="moviebox-proxy-toggle" id="superstreamPreferredProxyEnabledLabel"><input id="superstreamPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label>
+              <p class="moviebox-proxy-card__description">Superstream checks the preferred proxy first, then probes the same <code>utils/vidfast-proxies.json</code> list shared by the other providers.</p>
             </div>
             <div class="moviebox-proxy-card__actions">
               <p class="moviebox-proxy-status" id="superstreamProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p>
@@ -561,7 +559,7 @@
             </div></div>
             <label class="moviebox-proxy-toggle" id="bowlerProxyEnabledLabel"><input id="bowlerProxyEnabled" type="checkbox" /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Enable proxy</span></label>
           </div>
-          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">When enabled below, checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p><label class="moviebox-proxy-toggle" id="bowlerPreferredProxyEnabledLabel"><input id="bowlerPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label></div>
+          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">Checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p></div>
             <div class="moviebox-proxy-card__actions"><p class="moviebox-proxy-status" id="bowlerProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p><button class="btn btn-outline-primary moviebox-proxy-download" id="downloadBowlerProxyListBtn" type="button"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i><span>Download shared proxy list</span></button></div></div>
           <div class="moviebox-proxy-card__footer"><span class="hint" id="bowlerProxySettingsStatus" role="status"></span><button class="btn btn-outline-primary" id="saveBowlerProxySettingsBtn" type="button">Save Bowler connection</button></div>
         </div>
@@ -573,7 +571,7 @@
             </div></div>
             <label class="moviebox-proxy-toggle" id="cinesrcProxyEnabledLabel"><input id="cinesrcProxyEnabled" type="checkbox" /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Enable proxy</span></label>
           </div>
-          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">When enabled below, checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p><label class="moviebox-proxy-toggle" id="cinesrcPreferredProxyEnabledLabel"><input id="cinesrcPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label></div>
+          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">Checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p></div>
             <div class="moviebox-proxy-card__actions"><p class="moviebox-proxy-status" id="cinesrcProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p><button class="btn btn-outline-primary moviebox-proxy-download" id="downloadCinesrcProxyListBtn" type="button"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i><span>Download shared proxy list</span></button></div></div>
           <div class="moviebox-proxy-card__footer"><span class="hint" id="cinesrcProxySettingsStatus" role="status"></span><button class="btn btn-outline-primary" id="saveCinesrcProxySettingsBtn" type="button">Save CineSrc connection</button></div>
         </div>
@@ -585,7 +583,7 @@
             </div></div>
             <label class="moviebox-proxy-toggle" id="barbarianProxyEnabledLabel"><input id="barbarianProxyEnabled" type="checkbox" /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Enable proxy</span></label>
           </div>
-          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">When enabled below, checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p><label class="moviebox-proxy-toggle" id="barbarianPreferredProxyEnabledLabel"><input id="barbarianPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label></div>
+          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">Checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p></div>
             <div class="moviebox-proxy-card__actions"><p class="moviebox-proxy-status" id="barbarianProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p><button class="btn btn-outline-primary moviebox-proxy-download" id="downloadBarbarianProxyListBtn" type="button"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i><span>Download shared proxy list</span></button></div></div>
           <div class="moviebox-proxy-card__footer"><span class="hint" id="barbarianProxySettingsStatus" role="status"></span><button class="btn btn-outline-primary" id="saveBarbarianProxySettingsBtn" type="button">Save Barbarian connection</button></div>
         </div>
@@ -597,7 +595,7 @@
             </div></div>
             <label class="moviebox-proxy-toggle" id="framextvProxyEnabledLabel"><input id="framextvProxyEnabled" type="checkbox" /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Enable proxy</span></label>
           </div>
-          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">When enabled below, checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p><label class="moviebox-proxy-toggle" id="framextvPreferredProxyEnabledLabel"><input id="framextvPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label></div>
+          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">Checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p></div>
             <div class="moviebox-proxy-card__actions"><p class="moviebox-proxy-status" id="framextvProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p><button class="btn btn-outline-primary moviebox-proxy-download" id="downloadFrameXTVProxyListBtn" type="button"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i><span>Download shared proxy list</span></button></div></div>
           <div class="moviebox-proxy-card__footer"><span class="hint" id="framextvProxySettingsStatus" role="status"></span><button class="btn btn-outline-primary" id="saveFrameXTVProxySettingsBtn" type="button">Save FrameXTV connection</button></div>
         </div>
@@ -609,7 +607,7 @@
             </div></div>
             <label class="moviebox-proxy-toggle" id="minerProxyEnabledLabel"><input id="minerProxyEnabled" type="checkbox" /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Enable proxy</span></label>
           </div>
-          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">When enabled below, checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p><label class="moviebox-proxy-toggle" id="minerPreferredProxyEnabledLabel"><input id="minerPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label></div>
+          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">Checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p></div>
             <div class="moviebox-proxy-card__actions"><p class="moviebox-proxy-status" id="minerProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p><button class="btn btn-outline-primary moviebox-proxy-download" id="downloadMinerProxyListBtn" type="button"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i><span>Download shared proxy list</span></button></div></div>
           <div class="moviebox-proxy-card__footer"><span class="hint" id="minerProxySettingsStatus" role="status"></span><button class="btn btn-outline-primary" id="saveMinerProxySettingsBtn" type="button">Save Miner connection</button></div>
         </div>
@@ -621,7 +619,7 @@
             </div></div>
             <label class="moviebox-proxy-toggle" id="titanProxyEnabledLabel"><input id="titanProxyEnabled" type="checkbox" /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Enable proxy</span></label>
           </div>
-          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">When enabled below, checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p><label class="moviebox-proxy-toggle" id="titanPreferredProxyEnabledLabel"><input id="titanPreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label></div>
+          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">Checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p></div>
             <div class="moviebox-proxy-card__actions"><p class="moviebox-proxy-status" id="titanProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p><button class="btn btn-outline-primary moviebox-proxy-download" id="downloadTitanProxyListBtn" type="button"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i><span>Download shared proxy list</span></button></div></div>
           <div class="moviebox-proxy-card__footer"><span class="hint" id="titanProxySettingsStatus" role="status"></span><button class="btn btn-outline-primary" id="saveTitanProxySettingsBtn" type="button">Save Titan connection</button></div>
         </div>
@@ -633,7 +631,7 @@
             </div></div>
             <label class="moviebox-proxy-toggle" id="valkyrieProxyEnabledLabel"><input id="valkyrieProxyEnabled" type="checkbox" /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Enable proxy</span></label>
           </div>
-          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">When enabled below, checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p><label class="moviebox-proxy-toggle" id="valkyriePreferredProxyEnabledLabel"><input id="valkyriePreferredProxyEnabled" type="checkbox" checked /><span class="moviebox-proxy-toggle__track" aria-hidden="true"></span><span class="moviebox-proxy-toggle__label">Use PREFERRED_PROXY first</span></label></div>
+          <div class="moviebox-proxy-card__source"><div class="moviebox-proxy-card__source-copy"><p class="moviebox-proxy-card__eyebrow">Shared proxy list</p><a class="moviebox-proxy-card__link" href="https://proxyscrape.com/free-proxy-list" target="_blank" rel="noopener noreferrer">ProxyScrape free proxy list <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><p class="moviebox-proxy-card__description">Checks the preferred proxy first, then uses <code>utils/vidfast-proxies.json</code>.</p></div>
             <div class="moviebox-proxy-card__actions"><p class="moviebox-proxy-status" id="valkyrieProxyStatus" role="status" aria-live="polite">Checking shared proxy-list status...</p><button class="btn btn-outline-primary moviebox-proxy-download" id="downloadValkyrieProxyListBtn" type="button"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i><span>Download shared proxy list</span></button></div></div>
           <div class="moviebox-proxy-card__footer"><span class="hint" id="valkyrieProxySettingsStatus" role="status"></span><button class="btn btn-outline-primary" id="saveValkyrieProxySettingsBtn" type="button">Save Valkyrie connection</button></div>
         </div>
@@ -672,6 +670,23 @@
         <h2>Overrides (user-config.json)</h2>
         <p class="hint">These are the user-defined settings from this panel that override the defaults.</p>
         <pre id="overrideCfg">(none)</pre>
+      </section>
+      <section id="panel-provider-map" class="panel">
+        <h1>Provider Map</h1>
+        <p class="pmap-intro">Decides which providers answer a request.
+          <strong>Movies</strong> resolves movies only, <strong>Tv</strong> resolves series only,
+          <strong>movies_tv</strong> resolves both, and <strong>Anime</strong> resolves anime.
+          A provider can hold more than one category, so a dual source such as MovieBox is mapped to
+          <em>movies_tv</em> and <em>Anime</em>. The map is saved to the override file and applied immediately —
+          no restart needed.</p>
+        <div class="d-flex flex-wrap align-items-center gap-2" style="margin-bottom:1rem;">
+          <button class="btn btn-outline-primary" id="providerMapRefreshBtn" type="button">Reload map</button>
+          <button class="btn btn-outline-primary" id="providerMapResetBtn" type="button">Reset to defaults</button>
+          <button class="btn primary" id="providerMapSaveBtn" type="button">Save Provider Map</button>
+          <span id="providerMapStatus" class="status" aria-live="polite"></span>
+        </div>
+        <p class="pmap-summary" id="providerMapSummary"></p>
+        <div id="providerMapList" class="provider-map" aria-live="polite"></div>
       </section>
       <section id="panel-logs" class="panel">
         <h1>Console Logs</h1>
@@ -729,15 +744,16 @@
       </div>
     </div>
   </div>
-  <!-- Provider Test Modal -->
+  <!-- Provider Test Modal.
+       The test buttons are rendered by public/index.js from the Provider Map:
+       Movies -> movie test, Tv -> series test, movies_tv -> both,
+       Anime -> anime test as a movie and as a series. -->
   <div id="providerTestModal" class="modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="providerTestTitle">
     <div class="modal-backdrop"></div>
     <div class="modal-window">
       <h3 id="providerTestTitle">Test Provider</h3>
-      <p class="modal-text">Choose the media type to test. The request will open in a new tab using the configured stream token.</p>
+      <p class="modal-text">The request will open in a new tab using the configured stream token.</p>
       <div class="modal-actions">
-        <button type="button" class="btn btn-outline-primary" id="testProviderMovieBtn">Movie · TMDB 550</button>
-        <button type="button" class="btn btn-outline-primary" id="testProviderTvBtn">TV · TMDB 1622 S01E04</button>
         <button type="button" class="btn btn-outline-primary" id="cancelProviderTestBtn">Cancel</button>
       </div>
     </div>

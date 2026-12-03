@@ -1,473 +1,125 @@
+const BASE_URL = "https://vixsrc.to";
+const TMDB_API = "https://api.themoviedb.org/3";
+const TMDB_KEY = (typeof TMDB_API_KEY !== "undefined" && TMDB_API_KEY) || "307b7b8ef035c6aa336900aef4e203bd";
+const USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36";
 
-const axios = require('axios');
-
-const BASE_URL = 'https://vixsrc.to';
-
-const VIXSRC_HEADERS = {
-    'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150 Safari/537.36',
-    'Accept': 'application/json, text/javascript, */*; q=0.01',
-    'Accept-Language': 'en-US,en;q=0.9',
-    'Referer': BASE_URL,
-    'Origin': BASE_URL
-};
-
-function createClient() {
+function commonHeaders() {
     return {
-        client: axios.create({
-            timeout: 30000,
-            maxRedirects: 5,
-            validateStatus: status => status >= 200 && status < 400
-        }),
-        cookies: new Map()
+        "User-Agent": USER_AGENT,
+        "Referer": `${BASE_URL}/`,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
     };
 }
 
-function logRequestError(label, error) {
-    console.error(
-        `[Vixsrc] ${label}:`,
-        error.response
-            ? `HTTP ${error.response.status}`
-            : error.code || error.message
-    );
+function playlistHeaders(embedUrl) {
+    return {
+        "User-Agent": USER_AGENT,
+        "Referer": embedUrl,
+        "Origin": BASE_URL,
+        "Accept": "*/*",
+        "Accept-Language": "en-US,en;q=0.9",
+    };
 }
 
-function defaultCookiePath(pathname) {
-    const lastSlash = pathname.lastIndexOf('/');
-    return lastSlash <= 0 ? '/' : pathname.slice(0, lastSlash);
+function extractEmbedUrl(payload) {
+    const raw = payload && typeof payload === "object" ? payload.src : null;
+    if (!raw) return null;
+    try { return new URL(raw, BASE_URL).toString(); } catch { return null; }
 }
 
-function captureResponseCookies(response, requestUrl, cookies) {
-    const responseUrl = response.request?.res?.responseUrl || requestUrl;
-    const url = new URL(responseUrl);
-    const setCookies = response.headers['set-cookie'] || [];
-
-    for (const setCookie of Array.isArray(setCookies) ? setCookies : [setCookies]) {
-        const [pair, ...attributes] = String(setCookie).split(';');
-        const separator = pair.indexOf('=');
-        if (separator <= 0) continue;
-
-        const name = pair.slice(0, separator).trim();
-        const value = pair.slice(separator + 1).trim();
-        const cookie = {
-            name,
-            value,
-            domain: url.hostname.toLowerCase(),
-            hostOnly: true,
-            path: defaultCookiePath(url.pathname),
-            secure: false,
-            expires: Infinity
-        };
-        let validDomain = true;
-
-        for (const attribute of attributes) {
-            const [rawName, ...rawValue] = attribute.trim().split('=');
-            const key = rawName.toLowerCase();
-            const attributeValue = rawValue.join('=').trim();
-            if (key === 'domain' && attributeValue) {
-                const domain = attributeValue.replace(/^\./, '').toLowerCase();
-                const baseHost = new URL(BASE_URL).hostname;
-                const belongsToProvider = domain === baseHost || domain.endsWith(`.${baseHost}`);
-                if (!belongsToProvider || (url.hostname !== domain && !url.hostname.endsWith(`.${domain}`))) {
-                    validDomain = false;
-                    break;
-                }
-                cookie.domain = domain;
-                cookie.hostOnly = false;
-            } else if (key === 'path' && attributeValue.startsWith('/')) {
-                cookie.path = attributeValue;
-            } else if (key === 'secure') {
-                cookie.secure = true;
-            } else if (key === 'max-age' && /^-?\d+$/.test(attributeValue)) {
-                cookie.expires = Date.now() + Number(attributeValue) * 1000;
-            } else if (key === 'expires' && Number.isFinite(Date.parse(attributeValue)) && cookie.expires === Infinity) {
-                cookie.expires = Date.parse(attributeValue);
-            }
-        }
-
-        if (!validDomain || !name) continue;
-        const key = `${name}\0${cookie.domain}\0${cookie.path}`;
-        if (cookie.expires <= Date.now()) cookies.delete(key);
-        else cookies.set(key, cookie);
-    }
+function extractPlaylistData(html) {
+    if (!html) return null;
+    const token = (html.match(/'token'\s*:\s*'([^']+)'/i) || [])[1];
+    const expires = (html.match(/'expires'\s*:\s*'([^']+)'/i) || [])[1];
+    const url = (html.match(/url\s*:\s*'([^']+\/playlist\/\d+[^']*)'/i) || [])[1];
+    if (!token || !expires || !url) return null;
+    return { token, expires, url };
 }
 
-function getCookieHeader(requestUrl, cookies) {
-    const url = new URL(requestUrl);
-    const hostname = url.hostname.toLowerCase();
-    const pathname = url.pathname || '/';
-    const applicable = [];
-
-    for (const [key, cookie] of cookies) {
-        const domainMatches = cookie.hostOnly
-            ? hostname === cookie.domain
-            : hostname === cookie.domain || hostname.endsWith(`.${cookie.domain}`);
-        const pathMatches = pathname === cookie.path ||
-            pathname.startsWith(cookie.path.endsWith('/') ? cookie.path : `${cookie.path}/`);
-        if (cookie.expires <= Date.now()) {
-            cookies.delete(key);
-            continue;
-        }
-        if (domainMatches && pathMatches && (!cookie.secure || url.protocol === 'https:')) {
-            applicable.push(`${cookie.name}=${cookie.value}`);
-        }
-    }
-
-    return applicable.join('; ');
+function detectQuality(playlistText) {
+    if (!playlistText) return null;
+    if (/RESOLUTION=\d+x2160/i.test(playlistText)) return "2160p";
+    if (/RESOLUTION=\d+x1440/i.test(playlistText)) return "1440p";
+    if (/RESOLUTION=\d+x1080/i.test(playlistText)) return "1080p";
+    if (/RESOLUTION=\d+x720/i.test(playlistText)) return "720p";
+    if (/RESOLUTION=\d+x480/i.test(playlistText)) return "480p";
+    return null;
 }
 
-function logCookies(label, url, cookies) {
-    const header = getCookieHeader(url, cookies);
-    console.log(`[Vixsrc] ${label}:`, header ? header.split('; ').map(cookie => cookie.split('=', 1)[0]) : '(no applicable cookies)');
-}
-
-function logSetCookieNames(label, response) {
-    const setCookies = response.headers['set-cookie'] || [];
-    const names = (Array.isArray(setCookies) ? setCookies : [setCookies])
-        .map(cookie => String(cookie).split(';', 1)[0].split('=', 1)[0].trim())
-        .filter(Boolean);
-    console.log(`[Vixsrc] ${label}:`, names.length ? names : '(none)');
-}
-
-// Step 1: Request the API.
-async function fetchApi(url, client, cookies) {
+async function fetchDuration(tmdbId, mediaType, season, episode) {
     try {
-        const response = await client.get(url, {
-            headers: VIXSRC_HEADERS
-        });
-        captureResponseCookies(response, url, cookies);
-
-        console.log('[Vixsrc] API status:', response.status);
-        logSetCookieNames('API Set-Cookie names', response);
-
-        logCookies('Cookies available for API', url, cookies);
-
-        if (response.status !== 200 || !response.data) {
-            return null;
+        if (mediaType === "tv") {
+            const [showRes, epRes] = await Promise.all([
+                fetch(`${TMDB_API}/tv/${tmdbId}?api_key=${TMDB_KEY}&language=en-US`),
+                fetch(`${TMDB_API}/tv/${tmdbId}/season/${season}/episode/${episode}?api_key=${TMDB_KEY}&language=en-US`),
+            ]);
+            const [show, ep] = await Promise.all([
+                showRes.ok ? showRes.json() : null,
+                epRes.ok ? epRes.json() : null,
+            ]);
+            if (ep && ep.runtime) return String(ep.runtime);
+            if (show && show.episode_run_time && show.episode_run_time.length) return String(show.episode_run_time[0]);
+            return "Variable";
         }
-
-        return response.data;
-    } catch (error) {
-        logRequestError('API request failed', error);
-        return null;
-    }
-}
-
-// Step 2: Request the embed page.
-// Attach cookies collected from prior responses when they match this URL.
-async function fetchEmbedPage(suburl, client, cookies) {
-    let url;
-
-    try {
-        url = new URL(suburl, BASE_URL).href;
-
-        // Prevent an unexpected API response from directing requests
-        // to an unrelated host.
-        if (new URL(url).origin !== new URL(BASE_URL).origin) {
-            console.error('[Vixsrc] Rejected unexpected embed origin');
-            return null;
-        }
-
-        const cookie = getCookieHeader(url, cookies);
-        logCookies('Cookies available for embed', url, cookies);
-
-        const response = await client.get(url, {
-            headers: {
-                ...VIXSRC_HEADERS,
-                Accept: 'text/html,application/xhtml+xml,*/*',
-                ...(cookie ? { Cookie: cookie } : {})
-            },
-            responseType: 'text'
-        });
-        captureResponseCookies(response, url, cookies);
-
-        console.log('[Vixsrc] Embed status:', response.status);
-        logSetCookieNames('Embed Set-Cookie names', response);
-
-        return response.status === 200 ? response.data : null;
-    } catch (error) {
-        logRequestError('Embed request failed', error);
-        return null;
-    }
-}
-
-// Step 3: Extract token, expiry and playlist URL.
-function extractTokenData(html) {
-    if (typeof html !== 'string') return null;
-
-    const token = html.match(/token["']\s*:\s*["']([^"']+)/)?.[1];
-    const expires = html.match(/expires["']\s*:\s*["']([^"']+)/)?.[1];
-    const playlist = html.match(/url\s*:\s*["']([^"']+)/)?.[1];
-
-    if (!token || !expires || !playlist) {
-        return null;
-    }
-
-    const expirySeconds = Number(expires);
-
-    if (!Number.isFinite(expirySeconds)) {
-        console.error('[Vixsrc] Invalid token expiry');
-        return null;
-    }
-
-    if (expirySeconds * 1000 - 60000 < Date.now()) {
-        console.error('[Vixsrc] Token is expired or about to expire');
-        return null;
-    }
-
-    let playlistUrl;
-
-    try {
-        playlistUrl = new URL(playlist, BASE_URL);
-
-        // Only allow HTTPS playlist URLs.
-        if (playlistUrl.protocol !== 'https:') {
-            console.error('[Vixsrc] Rejected non-HTTPS playlist URL');
-            return null;
-        }
+        const res = await fetch(`${TMDB_API}/movie/${tmdbId}?api_key=${TMDB_KEY}&language=en-US`);
+        const data = res.ok ? await res.json() : null;
+        return data && data.runtime ? String(data.runtime) : "Variable";
     } catch {
-        console.error('[Vixsrc] Invalid playlist URL');
-        return null;
+        return "Variable";
     }
-
-    return {
-        token,
-        expires: String(expires),
-        playlist: playlistUrl.href
-    };
 }
 
-// Step 4: Build the master playlist URL.
-function buildMasterUrl(tokenData) {
-    const url = new URL(tokenData.playlist);
-
-    url.searchParams.set('token', tokenData.token);
-    url.searchParams.set('expires', tokenData.expires);
-    url.searchParams.set('h', '1');
-
-    return url.href;
-}
-
-// Step 5: Fetch the HLS master playlist.
-// Send only cookies scoped to the playlist URL's host and path.
-async function fetchPlaylist(masterUrl, pageApiUrl, client, cookies) {
+async function getVixsrcStreams(tmdbId, mediaType, season, episode) {
     try {
-        const playlistUrl = new URL(masterUrl);
+        if (mediaType === "tv" && (season == null || episode == null)) return [];
 
-        if (playlistUrl.protocol !== 'https:') {
-            console.error('[Vixsrc] Rejected non-HTTPS playlist request');
-            return null;
-        }
+        const duration = await fetchDuration(tmdbId, mediaType, season, episode);
 
-        const cookie = getCookieHeader(masterUrl, cookies);
-        logCookies('Cookies available for playlist', masterUrl, cookies);
+        const apiUrl = mediaType === "tv"
+            ? `${BASE_URL}/api/tv/${tmdbId}/${season}/${episode}`
+            : `${BASE_URL}/api/movie/${tmdbId}`;
 
-        const response = await client.get(masterUrl, {
-            headers: {
-                ...VIXSRC_HEADERS,
-                Accept: 'application/vnd.apple.mpegurl, application/x-mpegURL, */*',
-                Referer: pageApiUrl,
-                ...(cookie ? { Cookie: cookie } : {})
-            },
-            responseType: 'text'
-        });
-        captureResponseCookies(response, masterUrl, cookies);
+        const apiRes = await fetch(apiUrl, { headers: commonHeaders() });
+        if (!apiRes.ok) return [];
 
-        console.log('[Vixsrc] Playlist status:', response.status);
-        logSetCookieNames('Playlist Set-Cookie names', response);
+        const embedUrl = extractEmbedUrl(await apiRes.json());
+        if (!embedUrl) return [];
 
-        return response.status === 200 ? response.data : null;
-    } catch (error) {
-        logRequestError('Playlist request failed', error);
-        return null;
-    }
-}
+        const embedRes = await fetch(embedUrl, { headers: commonHeaders() });
+        if (!embedRes.ok) return [];
 
-// Step 6: Parse HLS quality variants, audio tracks and subtitles.
-function parsePlaylist(content, masterUrl, pageApiUrl, cookieHeader) {
-    const sources = [];
-    const subtitles = [];
-    const audioTracks = [];
+        const master = extractPlaylistData(await embedRes.text());
+        if (!master) return [];
 
-    if (typeof content !== 'string') {
-        return { sources, subtitles, audioTracks };
-    }
+        const [basePath, existingQuery] = master.url.split("?");
+        const m3u8Path = basePath.endsWith(".m3u8") ? basePath : `${basePath}.m3u8`;
+        const streamUrl = `${m3u8Path}${existingQuery ? "?" + existingQuery + "&" : "?"}token=${encodeURIComponent(master.token)}&expires=${encodeURIComponent(master.expires)}&h=1&lang=it`;
+        const hdrs = playlistHeaders(embedUrl);
 
-    const lines = content.split(/\r?\n/);
-
-    for (const line of lines) {
-        if (!line.startsWith('#EXT-X-MEDIA:')) continue;
-
-        const type = line.match(/TYPE=([^,]+)/)?.[1];
-
-        if (type === 'AUDIO') {
-            audioTracks.push({
-                language: line.match(/LANGUAGE="([^"]+)"/)?.[1] || 'unknown',
-                label: line.match(/NAME="([^"]+)"/)?.[1] || 'Audio'
-            });
-        }
-
-        if (type === 'SUBTITLES') {
-            const uri = line.match(/URI="([^"]+)"/)?.[1];
-
-            if (!uri) continue;
-
-            try {
-                subtitles.push({
-                    url: new URL(uri, masterUrl).href,
-                    label: line.match(/NAME="([^"]+)"/)?.[1] || 'unknown',
-                    lang: line.match(/LANGUAGE="([^"]+)"/)?.[1]
-                });
-            } catch {
-                console.warn('[Vixsrc] Ignored invalid subtitle URL');
+        let quality = "1080p";
+        try {
+            const plRes = await fetch(streamUrl, { headers: hdrs });
+            if (plRes.ok) {
+                const detected = detectQuality(await plRes.text());
+                if (detected) quality = detected;
             }
-        }
-    }
+        } catch { }
 
-    let bestResolution = 0;
+        const isHq = quality === "2160p" || streamUrl.includes("hevc");
+        const codec = isHq ? "HEVC" : "H.264";
+        const audio = isHq ? "DD5.1" : "Stereo";
 
-    for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-
-        if (!line.startsWith('#EXT-X-STREAM-INF:')) continue;
-
-        const height = Number(
-            line.match(/RESOLUTION=\d+x(\d+)/)?.[1] || 0
-        );
-
-        if (height > bestResolution) {
-            bestResolution = height;
-        }
-    }
-
-    if (bestResolution === 0) {
-        // A media playlist may contain segments directly rather than
-        // a master playlist with quality variants.
-        return { sources, subtitles, audioTracks };
-    }
-
-    sources.push({
-        name: `Vixsrc - ${bestResolution}p`,
-        title: `Vixsrc - ${bestResolution}p`,
-        url: masterUrl,
-        quality: `${bestResolution}p`,
-        provider: 'Vixsrc',
-        headers: {
-            Referer: pageApiUrl,
-            'User-Agent': VIXSRC_HEADERS['User-Agent'],
-            ...(cookieHeader ? { Cookie: cookieHeader } : {})
-        }
-    });
-
-    return { sources, subtitles, audioTracks };
-}
-
-// Main exported function.
-async function getVixsrcStreams(
-    tmdbId,
-    mediaType = 'movie',
-    seasonNum = null,
-    episodeNum = null
-) {
-    console.log(
-        `[Vixsrc] Fetching TMDB ID: ${tmdbId}, Type: ${mediaType}`
-    );
-
-    if (tmdbId === undefined || tmdbId === null || String(tmdbId).trim() === '') {
-        console.error('[Vixsrc] Missing TMDB ID');
+        return [{
+            name: "VixSrc \u2022 English \u2022 Italian",
+            title: "VixSrc \u2022 English \u2022 Italian",
+            url: streamUrl,
+            quality: `${quality} \u2022 ${duration} min\n${codec} \u2022 ${audio}`,
+            headers: hdrs,
+        }];
+    } catch {
         return [];
     }
-
-    let apiUrl;
-
-    if (mediaType === 'movie') {
-        apiUrl = `${BASE_URL}/api/movie/${encodeURIComponent(tmdbId)}`;
-    } else if (
-        mediaType === 'tv' &&
-        seasonNum !== null &&
-        episodeNum !== null
-    ) {
-        apiUrl =
-            `${BASE_URL}/api/tv/${encodeURIComponent(tmdbId)}/` +
-            `${encodeURIComponent(seasonNum)}/${encodeURIComponent(episodeNum)}`;
-    } else {
-        console.error('[Vixsrc] Invalid media type or episode details');
-        return [];
-    }
-
-    const { client, cookies } = createClient();
-
-    console.log('[Vixsrc] Step 1: Fetch API');
-
-    const apiData = await fetchApi(apiUrl, client, cookies);
-
-    if (!apiData || !apiData.src) {
-        console.error('[Vixsrc] API returned no src');
-        return [];
-    }
-
-    console.log('[Vixsrc] Step 2: Fetch embed');
-
-    const html = await fetchEmbedPage(
-        apiData.src,
-        client,
-        cookies
-    );
-
-    if (!html) {
-        console.error('[Vixsrc] Failed to fetch embed page');
-        return [];
-    }
-
-    console.log('[Vixsrc] Embed HTML length:', html.length);
-
-    const tokenData = extractTokenData(html);
-
-    if (!tokenData) {
-        console.error('[Vixsrc] Failed to extract valid token data');
-        return [];
-    }
-
-    const masterUrl = buildMasterUrl(tokenData);
-
-    console.log('[Vixsrc] Step 3: Fetch playlist');
-
-    const playlistContent = await fetchPlaylist(
-        masterUrl,
-        apiUrl,
-        client,
-        cookies
-    );
-
-    if (!playlistContent) {
-        console.error('[Vixsrc] Failed to fetch playlist');
-        return [];
-    }
-
-    const streamCookies = getCookieHeader(masterUrl, cookies);
-    const { sources, subtitles } = parsePlaylist(
-        playlistContent,
-        masterUrl,
-        apiUrl,
-        streamCookies
-    );
-
-    if (sources.length === 0) {
-        console.error(
-            '[Vixsrc] No quality variants found; playlist may be a media playlist'
-        );
-        return [];
-    }
-
-    console.log(
-        `[Vixsrc] Extracted ${sources.length} source(s), ` +
-        `${subtitles.length} subtitle(s)`
-    );
-
-    return sources.map(source => ({
-        ...source,
-        subtitles
-    }));
 }
 
 module.exports = { getVixsrcStreams };

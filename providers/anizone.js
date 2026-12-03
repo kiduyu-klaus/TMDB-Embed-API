@@ -32,6 +32,19 @@ function parseEmbedded(raw) {
     return JSON.parse(unescapeJson(raw));
 }
 
+function normalizeSubtitleTrack(url, name, language) {
+    const value = String(url || "");
+    const isAss = /\.(?:ass|ssa)(?:[?#]|$)/i.test(value);
+    const isSrt = /\.srt(?:[?#]|$)/i.test(value);
+    return {
+        url: value,
+        name: name || "English",
+        language: language || "en",
+        ...(isAss ? { mimeType: "text/x-ssa", format: "ass" } : {}),
+        ...(isSrt ? { mimeType: "application/x-subrip", format: "srt" } : {}),
+    };
+}
+
 async function httpText(path) {
     const url = path.startsWith("http") ? path : BASE_URL + path;
     try {
@@ -301,7 +314,7 @@ function extractVidstack(html, $) {
             const data = parseEmbedded(m[1]);
             const src = data.src ? data.src.replace(/\\/g, "") : null;
             const tracks = (data.subtitles || [])
-                .map(s => ({ url: s.file ? s.file.replace(/\\/g, "") : "", name: s.title || s.language || "English", language: s.language || "en" }))
+                .map(s => normalizeSubtitleTrack(s.file ? s.file.replace(/\\/g, "") : "", s.title || s.language, s.language))
                 .filter(s => s.url);
             if (src) return { src, tracks };
         } catch { /* ignore upstream failure */ }
@@ -318,7 +331,7 @@ function extractVidstack(html, $) {
         const tsrc = $(el).attr("src");
         const kind = $(el).attr("kind");
         if (tsrc && (kind === "subtitles" || kind === "captions" || tsrc.endsWith(".ass") || tsrc.endsWith(".vtt"))) {
-            tracks.push({ url: tsrc, name: $(el).attr("label") || "English", language: $(el).attr("srclang") || "en" });
+            tracks.push(normalizeSubtitleTrack(tsrc, $(el).attr("label"), $(el).attr("srclang")));
         }
     });
 

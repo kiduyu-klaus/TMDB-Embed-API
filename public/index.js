@@ -375,14 +375,33 @@ function renderPreferredProxyToggle(provider, enabled = true){
 	if(labelText) labelText.textContent = checkbox.checked ? 'Use PREFERRED_PROXY first' : 'Skip PREFERRED_PROXY';
 }
 
-function bindPreferredProxyToggles(){
-	document.querySelectorAll('#panel-outbound input[id$="PreferredProxyEnabled"]').forEach(checkbox=>{
-		const label = checkbox.closest('.moviebox-proxy-toggle');
-		const labelText = label?.querySelector('.moviebox-proxy-toggle__label');
+function installPreferredProxyToggles(){
+	document.querySelectorAll('#panel-outbound .moviebox-proxy-card').forEach(card=>{
+		const proxyCheckbox = card.querySelector('input[id$="ProxyEnabled"]');
+		const sourceCopy = card.querySelector('.moviebox-proxy-card__source-copy');
+		if(!proxyCheckbox || !sourceCopy) return;
+		const slug = proxyCheckbox.id.replace(/ProxyEnabled$/, '');
+		const checkbox = document.createElement('input');
+		checkbox.id = `${slug}PreferredProxyEnabled`;
+		checkbox.type = 'checkbox';
+		checkbox.checked = true;
+		const label = document.createElement('label');
+		label.className = 'moviebox-proxy-toggle';
+		label.id = `${slug}PreferredProxyEnabledLabel`;
+		const track = document.createElement('span');
+		track.className = 'moviebox-proxy-toggle__track';
+		track.setAttribute('aria-hidden', 'true');
+		const labelText = document.createElement('span');
+		labelText.className = 'moviebox-proxy-toggle__label';
+		labelText.textContent = 'Use PREFERRED_PROXY first';
+		label.append(checkbox, track, labelText);
+		label.style.marginTop = '14px';
+		label.classList.add('on');
 		checkbox.addEventListener('change', ()=>{
-			label?.classList.toggle('on', checkbox.checked);
-			if(labelText) labelText.textContent = checkbox.checked ? 'Use PREFERRED_PROXY first' : 'Skip PREFERRED_PROXY';
+			label.classList.toggle('on', checkbox.checked);
+			labelText.textContent = checkbox.checked ? 'Use PREFERRED_PROXY first' : 'Skip PREFERRED_PROXY';
 		});
+		sourceCopy.appendChild(label);
 	});
 }
 
@@ -726,46 +745,145 @@ const REDACTED_TOKEN = '(set — admin session required)';
 		return /^[0-9a-f]{64}$/.test(value) ? value : null;
 	}
 	let providerTestName = '';
-	let providerTestCategory = 'MoviesTv';
+	let providerTestTests = [];
 	function closeProviderTestDialog(){
 		const modal = document.getElementById('providerTestModal');
 		if(modal){ modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); }
 		providerTestName = '';
-		providerTestCategory = 'MoviesTv';
+		providerTestTests = [];
 	}
-	function openProviderTestDialog(providerName, category){
+	// The category vocabulary changed with the Provider Map. The legacy map
+	// used 'MoviesTv'/'Anime'; the new map uses 'Movies'/'Tv'/'movies_tv'/'Anime'.
+	// A backend that has not been updated yet reports the legacy 'MoviesTv'
+	// category, which matches neither 'Movies' nor 'Tv' - that left the test
+	// buttons disabled. Accept both vocabularies here.
+	function normalizeTestCategories(serves){
+		const raw = (Array.isArray(serves) ? serves : [serves])
+			.filter(v => v !== null && v !== undefined && v !== '')
+			.map(v => String(v).trim().toLowerCase());
+		const has = function(){ for(let i=0;i<arguments.length;i++){ if(raw.indexOf(arguments[i])!==-1) return true; } return false; };
+		// 'MoviesTv' and 'movies_tv' both mean "answers movies and series".
+		const both = has('moviestv','movies_tv');
+		return {
+			unknown: raw.length === 0,
+			movie: has('movies') || both,
+			tv: has('tv') || both,
+			anime: has('anime')
+		};
+	}
+	// The tests a provider supports follow the map exactly:
+	//   Movies    -> movie test only
+	//   Tv        -> series test only
+	//   movies_tv -> movie test and series test
+	//   Anime     -> anime test, as an anime movie and as an anime series
+	// A provider with several categories gets one button per applicable test.
+	function providerTestPlan(caps, providerName){
+		const enc = encodeURIComponent(providerName);
+		const tests = [];
+		if(caps.movie) tests.push({ id:'movie', label:'Movie · TMDB 550', path:`/api/streams/${enc}/movie/550` });
+		if(caps.tv) tests.push({ id:'series', label:'TV · TMDB 1622 S01E04', path:`/api/streams/${enc}/series/1622?season=1&episode=4` });
+		if(caps.anime) tests.push({ id:'anime-movie', label:'Anime movie · TMDB 372058', path:`/api/streams/${enc}/anime/372058` });
+		if(caps.anime) tests.push({ id:'anime-tv', label:'Anime TV · TMDB 1429 S01E04', path:`/api/streams/${enc}/anime/1429?season=1&episode=4` });
+		return tests;
+	}
+	// The test buttons are rendered from the plan, so the modal only ever
+	// offers the tests the provider actually supports. They live in the
+	// modal's own .modal-actions row, which works with both the current
+	// config.html and an older one that ships two fixed buttons.
+	function providerTestActions(){
+		const modal = document.getElementById('providerTestModal');
+		if(!modal) return null;
+		return modal.querySelector('.modal-actions');
+	}
+	function renderProviderTestButtons(tests){
+		const box = providerTestActions();
+		if(!box) return;
+		// Drop the buttons from the previous provider.
+		Array.prototype.forEach.call(box.querySelectorAll('[data-test]'), b => b.remove());
+		// The fixed buttons from an older config.html are replaced by the planned ones.
+		['testProviderMovieBtn','testProviderTvBtn'].forEach(id=>{
+			const b = document.getElementById(id);
+			if(b){ b.style.display = 'none'; b.removeAttribute('data-test'); }
+		});
+		const cancel = document.getElementById('cancelProviderTestBtn');
+		tests.forEach(t=>{
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'btn btn-outline-primary provider-test-action';
+			btn.setAttribute('data-test', t.id);
+			btn.textContent = t.label;
+			if(cancel && cancel.parentNode === box) box.insertBefore(btn, cancel);
+			else box.appendChild(btn);
+		});
+	}
+	function openProviderTestDialog(providerName, serves){
 		const modal = document.getElementById('providerTestModal');
 		const title = document.getElementById('providerTestTitle');
-		const movieBtn = document.getElementById('testProviderMovieBtn');
-		const tvBtn = document.getElementById('testProviderTvBtn');
+		const text = modal ? modal.querySelector('.modal-text') : null;
 		if(!modal) return;
+		const caps = normalizeTestCategories(serves);
+		// An empty list means "unknown" - the provider is not in the map (or
+		// the map could not be read). Offer both tests instead of opening a
+		// modal with nothing to click.
+		const effective = caps.unknown ? { movie:true, tv:true, anime:false } : caps;
+		const tests = providerTestPlan(effective, providerName);
 		providerTestName = providerName;
-		providerTestCategory = category === 'Anime' ? 'Anime' : 'MoviesTv';
+		providerTestTests = tests;
 		if(title) title.textContent = `Test ${providerName}`;
-		if(movieBtn) movieBtn.textContent = providerTestCategory === 'Anime' ? 'Anime movie · TMDB 372058' : 'Movie · TMDB 550';
-		if(tvBtn) tvBtn.textContent = providerTestCategory === 'Anime' ? 'Anime TV · TMDB 1429 S01E04' : 'TV · TMDB 1622 S01E04';
+		if(text){
+			const categories = (Array.isArray(serves) ? serves : [serves]).filter(Boolean);
+			text.textContent = categories.length
+				? `Mapped to ${categories.join(' + ')}. The request opens in a new tab using the configured stream token.`
+				: 'The request opens in a new tab using the configured stream token.';
+		}
+		renderProviderTestButtons(tests);
 		modal.classList.add('show');
 		modal.setAttribute('aria-hidden','false');
 	}
-	function openProviderTestUrl(mediaType){
+	// If the browser blocks the popup (common on mobile), the user still needs
+	// a way to reach the test. Show a tappable link to the exact same URL.
+	let providerTestFallbackTimer = null;
+	function showProviderTestFallback(href){
+		let toast = document.getElementById('providerTestFallback');
+		if(!toast){
+			toast = document.createElement('div');
+			toast.id = 'providerTestFallback';
+			toast.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:300;display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--border,#333);border-radius:8px;background:var(--bg-alt,#1b2430);color:var(--text,#fff);font-size:.75rem;letter-spacing:.3px;box-shadow:0 8px 22px rgba(0,0,0,.45)';
+			const link = document.createElement('a');
+			link.id = 'providerTestFallbackLink';
+			link.target = '_blank';
+			link.rel = 'noopener noreferrer';
+			link.style.cssText = 'color:var(--primary,#5aa9ff);font-weight:700;text-decoration:none;white-space:nowrap';
+			link.textContent = 'Open the test link';
+			toast.appendChild(document.createTextNode('No new tab opened — '));
+			toast.appendChild(link);
+			document.body.appendChild(toast);
+		}
+		const link = toast.querySelector('#providerTestFallbackLink');
+		if(link) link.href = href;
+		toast.style.display = 'flex';
+		if(providerTestFallbackTimer) clearTimeout(providerTestFallbackTimer);
+		providerTestFallbackTimer = setTimeout(function(){ toast.style.display = 'none'; }, 15000);
+	}
+	function openProviderTestUrl(testId){
 		if(!providerTestName) return;
-		const isAnime = providerTestCategory === 'Anime';
-		const path = isAnime
-			? (mediaType === 'tv'
-				? `/api/streams/${encodeURIComponent(providerTestName)}/anime/1429?season=1&episode=4`
-				: `/api/streams/${encodeURIComponent(providerTestName)}/anime/372058`)
-			: (mediaType === 'tv'
-				? `/api/streams/${encodeURIComponent(providerTestName)}/series/1622?season=1&episode=4`
-				: `/api/streams/${encodeURIComponent(providerTestName)}/movie/550`);
-		const url = new URL(U(path), window.location.origin);
+		const test = providerTestTests.find(t => t.id === testId);
+		if(!test) return;
+		const url = new URL(U(test.path), window.location.origin);
 		const token = currentStreamTokenHash();
 		if(token) url.searchParams.set('token', token);
 		closeProviderTestDialog();
-		window.open(url.href, '_blank', 'noopener,noreferrer');
+		// Open in a new tab. window.open returns null when the popup was
+		// blocked, which is the only way to tell on a browser that always
+		// returns null for a noopener window.
+		let win = null;
+		try { win = window.open(url.href, '_blank'); } catch (err) { win = null; }
+		if(win){ try { win.opener = null; } catch (err) { /* best effort */ } }
+		else showProviderTestFallback(url.href);
 	}
 	document.addEventListener('click',(e)=>{
-		if(e.target.closest('#testProviderMovieBtn')) openProviderTestUrl('movie');
-		if(e.target.closest('#testProviderTvBtn')) openProviderTestUrl('tv');
+		const action = e.target.closest('[data-test]');
+		if(action){ openProviderTestUrl(action.getAttribute('data-test')); return; }
 		if(e.target.closest('#cancelProviderTestBtn') || e.target.closest('#providerTestModal .modal-backdrop')) closeProviderTestDialog();
 	});
 	document.addEventListener('keydown',(e)=>{ if(e.key === 'Escape') closeProviderTestDialog(); });
@@ -1132,6 +1250,8 @@ async function clearAll(){
 		providerCheckSeriesTmdbId: null,
 		providerCheckSeason: null,
 		providerCheckEpisode: null,
+		// Drop the provider category map override so the shipped defaults apply
+		providerMap: null,
 		movieboxSettings: {
 			subtitles: true,
 			all_audio_tracks: true,
@@ -1205,6 +1325,7 @@ document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active', p.id
 document.querySelectorAll('.nav-item').forEach(a=>a.classList.toggle('active', a.dataset.target===id));
 if(history.replaceState) history.replaceState(null,'', '#'+id);
 if(id==='panel-status') loadServerStatus();
+if(id==='panel-provider-map' && window.__providerMap) window.__providerMap.load();
 if(id==='panel-logs') startConsoleLogPolling();
 else stopConsoleLogPolling();
 }
@@ -1276,6 +1397,8 @@ async function loadServerStatus(){
 				row.className = 'prov-row';
 				row.dataset.provider = p.name;
 				row.dataset.category = p.category || 'MoviesTv';
+				row.dataset.serves = JSON.stringify(p.serves || [p.category || 'movies_tv']);
+				row.dataset.enabled = p.enabled ? '1' : '0';
 				row.innerHTML = `<strong>${p.name}</strong>`+
 					`<span class="badge ${p.enabled? 'ok':'off'}">${p.enabled? 'on':'off'}</span>`+
 					`<span class="badge ${p.cookieRequired? 'warn':'off'}">${p.cookieRequired? 'yes':'no'}</span>`+
@@ -1333,6 +1456,19 @@ function readProviderCheckTarget(){
 	const movieEl = document.getElementById('providerCheckTmdbId');
 	return { type: 'movie', id: (movieEl && movieEl.value.trim()) || '278' };
 }
+// A series target for providers that only serve TV, independent of the
+// currently selected check type.
+function readSeriesCheckTarget(){
+	const idEl = document.getElementById('providerCheckSeriesTmdbId');
+	const seasonEl = document.getElementById('providerCheckSeason');
+	const episodeEl = document.getElementById('providerCheckEpisode');
+	return {
+		type: 'series',
+		id: (idEl && idEl.value.trim()) || '1396',
+		season: (seasonEl && seasonEl.value.trim()) || '1',
+		episode: (episodeEl && episodeEl.value.trim()) || '1'
+	};
+}
 async function saveProviderCheckSeries(){
 	const target = readProviderCheckTarget();
 	if(!/^\d+$/.test(target.id)){ setStatus('TMDB ID must be numeric', true); return; }
@@ -1364,6 +1500,14 @@ async function runProviderFunctionalChecks(){
 	if(runBtn) runBtn.disabled = true;
 	summary.textContent = 'Running checks...';
 	const rows = Array.from(provEnhanced.querySelectorAll('.prov-row:not(.header)'));
+	// Disabled providers are skipped entirely and excluded from the totals,
+	// so the summary only ever reports on providers that are actually active.
+	const isRowEnabled = row => {
+		if(row.dataset.enabled != null) return row.dataset.enabled === '1';
+		const badge = row.children[1];
+		return !!badge && badge.textContent === 'on';
+	};
+	const enabledCount = rows.filter(isRowEnabled).length;
 	let completed=0, passed=0;
 	async function checkProvider(row){
 		const name = row.dataset.provider;
@@ -1371,21 +1515,39 @@ async function runProviderFunctionalChecks(){
 		const notesEl = row.querySelector('[data-role="notes"]');
 		if(funcBadge){ funcBadge.textContent='…'; funcBadge.className='badge'; }
 		if(notesEl) notesEl.textContent='';
-		// Skip disabled providers
-		if(row.querySelector('.badge.ok, .badge.off') && row.children[1].textContent==='off'){
+		// Skip disabled providers - not counted in the progress or the totals
+		if(!isRowEnabled(row)){
 			if(funcBadge){ funcBadge.textContent='skip'; funcBadge.className='badge off'; }
-			completed++;
-			summary.textContent = `Progress: ${completed}/${rows.length} (passed: ${passed})`;
 			return;
 		}
 		try {
 			const token = currentStreamTokenHash();
 			const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : '';
-			const isAnime = row.dataset.category === 'Anime';
-			const checkType = isAnime ? 'anime' : checkTarget.type;
-			const checkId = isAnime ? animeTargetTmdb : checkTarget.id;
-			const seriesQuery = (!isAnime && checkTarget.type === 'series')
-				? `&season=${encodeURIComponent(checkTarget.season)}&episode=${encodeURIComponent(checkTarget.episode)}`
+			// Pick a check the provider can actually answer, based on the
+			// categories it is mapped to in the Provider Map.
+			let serves = [];
+			try { serves = JSON.parse(row.dataset.serves || '[]'); } catch { serves = []; }
+			const servesMovies = serves.includes('Movies');
+			const servesTv = serves.includes('Tv');
+			const animeOnly = serves.includes('Anime') && !servesMovies && !servesTv;
+			let checkType, checkId, seriesTarget = null;
+			if(animeOnly){
+				checkType = 'anime';
+				checkId = animeTargetTmdb;
+			}else if(servesMovies && !servesTv){
+				checkType = 'movie';
+				checkId = checkTarget.id;
+			}else if(servesTv && !servesMovies){
+				checkType = 'series';
+				seriesTarget = readSeriesCheckTarget();
+				checkId = seriesTarget.id;
+			}else{
+				checkType = checkTarget.type;
+				checkId = checkTarget.id;
+				if(checkType === 'series') seriesTarget = checkTarget;
+			}
+			const seriesQuery = (checkType === 'series' && seriesTarget)
+				? `&season=${encodeURIComponent(seriesTarget.season)}&episode=${encodeURIComponent(seriesTarget.episode)}`
 				: '';
 			const r = await fetch(U(`/api/streams/${name}/${checkType}/${checkId}${tokenQuery}${seriesQuery}`));
 			const j = await readStreamCheckResponse(r);
@@ -1404,7 +1566,7 @@ async function runProviderFunctionalChecks(){
 			if(notesEl) notesEl.textContent = err.message;
 		}
 		completed++;
-		summary.textContent = `Progress: ${completed}/${rows.length} (passed: ${passed})`;
+		summary.textContent = `Progress: ${completed}/${enabledCount} (passed: ${passed})`;
 	}
 	let nextRow = 0;
 	async function worker(){
@@ -1414,8 +1576,12 @@ async function runProviderFunctionalChecks(){
 		}
 	}
 	try {
-		await Promise.all(Array.from({ length: Math.min(4, rows.length) }, () => worker()));
-		summary.textContent = `Checks complete: ${passed}/${rows.length} passed`;
+		if(!enabledCount){
+			summary.textContent = 'No enabled providers to check';
+			return;
+		}
+		await Promise.all(Array.from({ length: Math.min(4, enabledCount) }, () => worker()));
+		summary.textContent = `Checks complete: ${passed}/${enabledCount} passed`;
 	} finally {
 		providerChecksRunning = false;
 		if(runBtn) runBtn.disabled = false;
@@ -1449,7 +1615,7 @@ async function saveAnimeProviderCheckTmdbId(){
 }
 document.addEventListener('DOMContentLoaded', ()=> {
 	initTheme();
-	bindPreferredProxyToggles();
+	installPreferredProxyToggles();
 	attachCoreListeners();
 	document.getElementById('saveMovieboxSettingsBtn')?.addEventListener('click', saveMovieboxSettings);
 	document.getElementById('saveOutboundProxyOptionsBtn')?.addEventListener('click', saveOutboundProxyOptions);
@@ -1597,6 +1763,9 @@ document.addEventListener('DOMContentLoaded', ()=> {
 	if(spc) spc.addEventListener('click', saveProviderCheckTmdbId);
 	const animeSave = document.getElementById('saveAnimeProviderCheckTmdbBtn');
 	if(animeSave) animeSave.addEventListener('click', saveAnimeProviderCheckTmdbId);
+	// The Provider Map panel lives in public/provider-map.js so that a stale
+	// cached index.js can never leave the panel empty. It binds its own
+	// buttons; index.js only nudges it to reload.
 });
 function toggleSidebar(force){
 	const sb = document.getElementById('sidebar');
@@ -1665,13 +1834,19 @@ async function renderProviderMatrix(merged){
 		// Create provider list with enable flags
 		const providers = availableProviders.map(p => {
 			const flag = `enable${p.name.charAt(0).toUpperCase() + p.name.slice(1)}Provider`;
-			return [p.name, flag, p.category || 'MoviesTv'];
+			return [p.name, flag, p.serves || [p.category || 'movies_tv']];
 		});
 
-		container.innerHTML = providers.map(([name,flag,category])=>{
+		container.innerHTML = providers.map(([name,flag,serves])=>{
 			const enabled = merged[flag] !== false;
 			const isDefault = defaults.includes(name);
-			return `<div class="col"><div class=\"pm-item\" data-prov=\"${name}\" data-category=\"${category}\" data-flag=\"${flag}\" data-enabled=\"${enabled}\" data-default=\"${isDefault}\">`
+			// The serves list is JSON, and JSON contains double quotes. Written
+			// raw into a double-quoted HTML attribute the parser ends the
+			// attribute at the first inner quote, so data-serves came back as
+			// "[" and the Provider Test dialog ended up with both buttons
+			// disabled. Encode it, decode it on read.
+			const servesAttr = encodeURIComponent(JSON.stringify(serves));
+			return `<div class="col"><div class=\"pm-item\" data-prov=\"${name}\" data-serves=\"${servesAttr}\" data-flag=\"${flag}\" data-enabled=\"${enabled}\" data-default=\"${isDefault}\">`
 				+`<button type=\"button\" class=\"pm-enable btn ${enabled ? 'btn-outline-success' : 'btn-outline-danger'}\" title=\"${enabled ? 'Disable' : 'Enable'} ${name}\" aria-label=\"${enabled ? 'Disable' : 'Enable'} ${name}\" aria-pressed=\"${enabled}\" data-action=\"toggle-enable\"><i class=\"bi ${enabled ? 'bi-check' : 'bi-x'}\" aria-hidden=\"true\"></i></button>`
 				+`<span class=\"pm-name\">${name}</span>`
 				+`<button type=\"button\" class=\"pm-default\" title=\"Toggle Default\" data-action=\"toggle-default\">${isDefault? '★':'☆'}</button>`
@@ -1685,7 +1860,10 @@ async function renderProviderMatrix(merged){
 				const item = btn.closest('.pm-item'); if(!item) return;
 				const prov = item.dataset.prov; const flag = item.dataset.flag;
 				if(btn.dataset.action==='test-provider'){
-					openProviderTestDialog(prov, item.dataset.category);
+					let serves = [];
+					try { serves = JSON.parse(decodeURIComponent(item.dataset.serves || '[]')); } catch { serves = []; }
+					if(!Array.isArray(serves)) serves = [];
+					openProviderTestDialog(prov, serves);
 					return;
 				}
 				let data; try { data = await fetchConfig(); } catch(err){ setStatus('Provider fetch failed',true); return; }

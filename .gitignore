@@ -69,10 +69,3 @@ test-results/vid-providers/vidup-tv.json
 /tests
 tests/abyss.py
 .tmp-ua2.js
-/scripts
-*.zip
-/docs
-docs/resource-limits.md
-outputs/moviesjoy-reacher-s02e03-trace.json
-providers/.manus-16c2429b61f8f7eaa9e2009c1ca49ae5.tmp
-utils/.cache/wyzie-subtitles.json

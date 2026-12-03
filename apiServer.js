@@ -9,7 +9,10 @@ const {
 } = require('./utils/config');
 const { authenticate, issueSession, requireAuth, getSession, updatePassword } = require('./utils/auth');
 const path = require('path');
-const { listProviders, getProvider, getCookieStats } = require('./providers/registry');
+const fs = require('fs');
+const crypto = require('crypto');
+const { listProviders, getProvider, getCookieStats, providerServesCategory, reloadProviderMap, getProviderMap } = require('./providers/registry');
+const { CATEGORY_TOKENS, DEFAULT_PROVIDER_MAP, normalizeProviderMap } = require('./utils/providerMap');
 const { createProxyRoutes, processStreamsForProxy } = require('./proxy/proxyServer');
 const { resolveImdbId } = require('./utils/tmdb');
 const { applyFilters } = require('./utils/streamFilters');
@@ -191,6 +194,41 @@ router.post('/auth/change-password', requireAuth, (req,res) => {
   res.json({ success:true, message:'PASSWORD_UPDATED' });
 });
 
+// --- Admin asset cache-busting -------------------------------------------
+// The admin UI is plain static files. If a browser (or a CDN sitting in
+// front of the deployment) keeps an older copy of index.js, the Provider Map
+// panel renders empty, because the panel is filled in by script. Two
+// independent defences:
+//   1. admin assets are served with no-store, so nothing is ever reused;
+//   2. the admin HTML references them with a ?v=<token> query that changes
+//      whenever any admin asset changes, so even a cache that ignores
+//      cache headers has to fetch a brand new URL.
+const ADMIN_ASSETS = ['index.js', 'provider-map.js', 'style.css', 'material.css', 'bootstrap-config.css', 'login.js'];
+const assetVersionState = { token: '', stamp: -1 };
+
+function adminAssetVersion() {
+  const dir = path.join(process.cwd(), 'public');
+  let stamp = 0;
+  for (const name of ADMIN_ASSETS) {
+    try {
+      const st = fs.statSync(path.join(dir, name));
+      stamp += st.size + Math.floor(st.mtimeMs);
+    } catch { /* asset not present - ignore */ }
+  }
+  if (stamp !== assetVersionState.stamp) {
+    assetVersionState.stamp = stamp;
+    assetVersionState.token = crypto.createHash('sha1').update(String(stamp)).digest('hex').slice(0, 10);
+  }
+  return assetVersionState.token;
+}
+
+// Read an admin HTML file and stamp the asset token into it.
+function renderAdminHtml(fileName) {
+  const file = path.join(process.cwd(), 'public', fileName);
+  const html = fs.readFileSync(file, 'utf8');
+  return html.split('__ASSET_V__').join(adminAssetVersion());
+}
+
 // Protect config panel (HTML) explicitly before static middleware
 router.get('/config.html', (req,res,next) => {
   const sess = getSession(req);
@@ -198,7 +236,7 @@ router.get('/config.html', (req,res,next) => {
   res.setHeader('Cache-Control','no-store, must-revalidate');
   res.setHeader('Pragma','no-cache');
   res.setHeader('Expires','0');
-  res.sendFile(path.join(process.cwd(),'public','config.html'));
+  res.type('html').send(renderAdminHtml('config.html'));
 });
 
 // Explicit root handler for login page to ensure no-store
@@ -206,7 +244,7 @@ router.get('/', (req,res) => {
   res.setHeader('Cache-Control','no-store, must-revalidate');
   res.setHeader('Pragma','no-cache');
   res.setHeader('Expires','0');
-  res.sendFile(path.join(process.cwd(),'public','index.html'));
+  res.type('html').send(renderAdminHtml('index.html'));
 });
 
 // Diagnostics for unexpected exits
@@ -246,6 +284,17 @@ const metrics = {
 
 router.use((req,res,next)=>{ metrics.requestsTotal++; metrics.lastRequestAt = Date.now(); next(); });
 // Serve static UI (login page at /)
+// Admin assets (js/css/html) are served with no-store: a stale cached copy of
+// index.js is what leaves the Provider Map panel empty, so the admin UI is
+// never allowed to be reused from a cache.
+router.use((req,res,next)=>{
+  if (/\.(?:js|css|html)$/i.test(req.path)) {
+    res.setHeader('Cache-Control','no-store, must-revalidate');
+    res.setHeader('Pragma','no-cache');
+    res.setHeader('Expires','0');
+  }
+  next();
+});
 router.use(express.static(path.join(process.cwd(),'public')));
 
 // Config API
@@ -385,7 +434,7 @@ router.get('/api/status', (req,res) => {
   const providers = listProviders().map(p => {
     const cookieRequired = cookieRequiredProviders.has(p.name);
     const cookieOk = !cookieRequired || (config.febboxCookies && config.febboxCookies.length > 0);
-    return { name: p.name, category: p.category, categories: p.categories, enabled: p.enabled, cookieRequired, cookieOk };
+    return { name: p.name, category: p.category, categories: p.categories, serves: p.serves, enabled: p.enabled, cookieRequired, cookieOk };
   });
   res.json({ success:true, providerCheckTmdbId: config.providerCheckTmdbId, animeProviderCheckTmdbId: config.animeProviderCheckTmdbId,
     providerCheckType: config.providerCheckType, providerCheckSeriesTmdbId: config.providerCheckSeriesTmdbId,
@@ -431,7 +480,37 @@ router.get('/api/debug/env', (req,res) => {
 router.get('/api/providers/:name', (req,res) => {
   const p = getProvider(req.params.name);
   if (!p) return res.status(404).json({ success:false, error:'PROVIDER_NOT_FOUND' });
-  res.json({ success:true, provider:{ name: p.name, category: p.category, categories: p.categories, enabled: p.enabled } });
+  res.json({ success:true, provider:{ name: p.name, category: p.category, categories: p.categories, serves: p.serves, enabled: p.enabled } });
+});
+
+// --- Provider category map (Movies / Tv / movies_tv / Anime) ---
+// The map decides which providers answer a movie, series or anime request.
+// It is persisted to the override file and reloaded into the registry on save.
+router.get('/api/provider-map', requireAuth, (req,res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    success:true,
+    tokens: CATEGORY_TOKENS,
+    map: getProviderMap(),
+    defaults: DEFAULT_PROVIDER_MAP,
+    overridePath: OVERRIDE_PATH
+  });
+});
+
+router.post('/api/provider-map', requireAuth, (req,res) => {
+  const incoming = (req.body || {}).map;
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+    return res.status(400).json({ success:false, error:'INVALID_PROVIDER_MAP' });
+  }
+  const known = listProviders().map(p => p.name);
+  const knownSet = new Set(known);
+  const ignored = Object.keys(incoming).filter(name => !knownSet.has(String(name).toLowerCase()));
+  const normalized = normalizeProviderMap(incoming, known);
+  if (!saveConfigPatch({ providerMap: normalized })) {
+    return res.status(500).json({ success:false, error:'SAVE_FAILED' });
+  }
+  reloadProviderMap();
+  res.json({ success:true, map: getProviderMap(), ignored });
 });
 
 router.get('/api/providers/moviebox/settings', requireAuth, async (_req, res) => {
@@ -519,6 +598,15 @@ async function downloadProviderProxyList(providerName, res) {
     if (!payload || !Array.isArray(payload.proxies)) {
       return res.status(502).json({ success:false, error:'INVALID_PROXY_LIST' });
     }
+    payload.proxies = payload.proxies.map(proxy => {
+      if (!proxy || typeof proxy !== 'object' || typeof proxy.proxy !== 'string') return proxy;
+      return {
+        ...proxy,
+        proxy: /^https?:\/\//i.test(proxy.proxy)
+          ? proxy.proxy.trim().replace(/\/+$/, '')
+          : proxy.proxy
+      };
+    });
     const proxyListPath = path.join(__dirname, 'utils', `${providerName}-proxies.json`);
     const temporaryPath = `${proxyListPath}.${process.pid}.${Date.now()}.tmp`;
     const fs = require('fs');
@@ -683,7 +771,14 @@ router.post('/api/providers/moviebox/settings', requireAuth, (req, res) => {
 });
 
 function providerSupportsCategory(provider, category) {
-  return (Array.isArray(provider.categories) ? provider.categories : [provider.category]).includes(category);
+  return providerServesCategory(provider.categories || provider.category, category);
+}
+
+// Map a request type onto the provider category that answers it.
+function categoryForType(type) {
+  if (type === 'anime') return 'Anime';
+  if (type === 'movie') return 'Movies';
+  return 'Tv';
 }
 
 function sendStreamError(req, res, error) {
@@ -698,7 +793,7 @@ function sendStreamError(req, res, error) {
 router.get('/api/streams/:type/:tmdbId', requireStreamToken, async (req,res) => {
   const { type, tmdbId } = req.params;
   if (!['movie','series','anime'].includes(type)) return res.status(400).json({ success:false, error:'INVALID_TYPE' });
-  const category = type === 'anime' ? 'Anime' : 'MoviesTv';
+  const category = categoryForType(type);
   const season = req.query.season ? Number(req.query.season) : null;
   const episode = req.query.episode ? Number(req.query.episode) : null;
   try {
@@ -746,7 +841,7 @@ router.get('/api/streams/:type/:tmdbId', requireStreamToken, async (req,res) => 
 router.get('/api/streams/:provider/:type/:tmdbId', requireStreamToken, async (req,res) => {
   const { provider, type, tmdbId } = req.params;
   if (!['movie','series','anime'].includes(type)) return res.status(400).json({ success:false, error:'INVALID_TYPE' });
-  const category = type === 'anime' ? 'Anime' : 'MoviesTv';
+  const category = categoryForType(type);
   const season = req.query.season ? Number(req.query.season) : null;
   const episode = req.query.episode ? Number(req.query.episode) : null;
   const prov = getProvider(provider);

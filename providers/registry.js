@@ -5,6 +5,11 @@ const { normalizeStreams } = require('../utils/streamResponse');
 const { providerGate } = require('../utils/resourceLimits');
 const { addFallbackSubtitles: addWyzieSubtitles } = require('../utils/wyzieSubtitles');
 const { addOpenSubtitlesFallback } = require('../utils/opensubtitles');
+const {
+  DEFAULT_PROVIDER_MAP,
+  providerServesCategory,
+  effectiveCategories
+} = require('../utils/providerMap');
 
 // Wyzie first, OpenSubtitles only when Wyzie came back empty. Both helpers
 // attach to streams that arrived without subtitles and leave existing ones alone.
@@ -67,6 +72,7 @@ const providerFunctionMap = {
   'cinesrc.js': 'getCinesrcStreams',
   'playimdb.js': 'getPlayimdbStreams',
   'meowtv.js': 'getMeowtvStreams',
+  'hexa.js': 'getHexaStreams',
   'animeonsen.js': 'getStreams',
   'anikoto.js': 'getStreams',
   'megaplay.js': 'getStreams',
@@ -116,83 +122,10 @@ const providerFunctionMap = {
   'uhdmovies.js': 'getStreams',
   'duro.js': 'getStreams',
   'a111477.js': 'getStreams',
+  'vidly.js': 'getStreams',
 
 };
 
-// Providers may belong to more than one media category.
-// For backward compatibility, category remains the first (primary) category;
-// categories contains the full set for consumers that need multi-category mapping.
-const providerCategoryMap = {
-  'framextv.js': 'MoviesTv',
-  'superstream.js': 'MoviesTv',
-  'hdmovie2.js': 'MoviesTv',
-  'vidbox.js': 'MoviesTv',
-  'vidrock.js': 'MoviesTv',
-  'cinestream.js': 'MoviesTv',
-  'moviesdrive1.js': 'MoviesTv',
-  'dexter.js': 'MoviesTv',
-  'Showbox.js': 'MoviesTv',
-  '4khdhub.js': 'MoviesTv',
-  'vixsrc.js': 'MoviesTv',
-  'videasy.js': 'MoviesTv',
-  'vidy.js': 'MoviesTv',
-  'vidlink.js': 'MoviesTv',
-  'vidlove.js': 'MoviesTv',
-  'vidfast.js': 'MoviesTv',
-  'vidfast1.js': 'MoviesTv',
-  'cinesrc.js': 'MoviesTv',
-  'playimdb.js': 'MoviesTv',
-  'meowtv.js': 'MoviesTv',
-  'animeonsen.js': 'Anime',
-  'anikoto.js': 'Anime',
-  'megaplay.js': 'Anime',
-  'anizone.js': 'Anime',
-  'hianime.js': 'Anime',
-  'byse.js': 'MoviesTv',
-  'dahmermovies.js': 'MoviesTv',
-  'streamflix.js': 'MoviesTv',
-  'vaplayer.js': 'MoviesTv',
-  'castletv.js': 'MoviesTv',
-  'hdghartv.js': 'MoviesTv',
-  'netmirror.js': 'MoviesTv',
-  'onetouchtv.js': 'MoviesTv',
-  'zxcstreams.js': 'MoviesTv',
-  'animekai.js': 'Anime',
-  'reanime.js': 'Anime',
-  'allwish.js': 'Anime',
-  'animesalt.js': 'Anime',
-  'moviebox.js': ['MoviesTv', 'Anime'],
-  'kisskh.js': ['MoviesTv', 'Anime'],
-  'desiflix.js': 'MoviesTv',
-  'anime-dekho.js': 'Anime',
-  'animekhor.js': 'Anime',
-  'kickassanime.js': 'Anime',
-  'flixcloud.js': 'Anime',
-  'cinejoy.js': 'MoviesTv',
-  'cinejoytv.js': 'MoviesTv',
-  'bower.js': 'MoviesTv',
-  'miner.js': 'MoviesTv',
-  'valkyrie.js': 'MoviesTv',
-  'titan.js': 'MoviesTv',
-  'Barbarian.js': 'MoviesTv',
-  'vidsrc.js': 'MoviesTv',
-  'anv.js': 'Anime',
-  'watchanimeworld.js': 'Anime',
-  'WcoFlix.js': 'Anime',
-  'vegamovies.js': 'MoviesTv',
-  'vidbolt.js': 'MoviesTv',
-  'anikage.js': 'Anime',
-  'animepika.js': 'Anime',
-  'MoviesHunt.js': 'MoviesTv',
-  'moviesjoy.js': 'MoviesTv',
-  'mapple.js': 'MoviesTv',
-  'noxpulse.js': 'MoviesTv',
-  'movix.js': 'MoviesTv',
-  'bingebang.js': ['MoviesTv', 'Anime'], 
-  'uhdmovies.js': 'MoviesTv',
-  'duro.js': 'MoviesTv',
-  'a111477.js': 'MoviesTv',
-};
 
 // Stats for debug endpoint
 let lastCookieStats = { selected: null, index: null, total: 0, remainingMB: null, timestamp: null };
@@ -204,13 +137,17 @@ async function getEffectiveCookies() {
 // Get all provider files
 function getProviderFiles() {
   const providersDir = path.join(__dirname);
+  // The map is keyed by provider name and lives in the live config, so the
+  // admin panel can reclassify a provider without touching this file.
+  const providerMap = config.providerMap || DEFAULT_PROVIDER_MAP;
   return fs.readdirSync(providersDir)
     .filter(file => file.endsWith('.js') && file !== 'registry.js')
     .map(file => {
-      const mappedCategories = providerCategoryMap[file] || 'MoviesTv';
-      const categories = Array.isArray(mappedCategories) ? mappedCategories : [mappedCategories];
+      const name = path.parse(file).name.toLowerCase();
+      const mappedCategories = providerMap[name] || DEFAULT_PROVIDER_MAP[name] || ['movies_tv'];
+      const categories = Array.isArray(mappedCategories) ? mappedCategories.slice() : [mappedCategories];
       return {
-        name: path.parse(file).name.toLowerCase(),
+        name: name,
         file: file,
         functionName: providerFunctionMap[file],
         category: categories[0],
@@ -293,7 +230,10 @@ function createFetchFunction(providerInfo) {
         normalizeStreams(result, providerInfo.name),
         providerInfo.name
       );
-      if (!providerInfo.categories.includes('MoviesTv')) return streams;
+      // Subtitle fallbacks apply to the movie/TV family only; anime-only
+      // providers keep their own subtitle tracks.
+      const serves = effectiveCategories(providerInfo.categories);
+      if (!serves.includes('Movies') && !serves.includes('Tv')) return streams;
       return await addFallbackSubtitles(streams, {
         tmdbId: ctx.tmdbId,
         imdbId: ctx.imdbId,
@@ -312,17 +252,32 @@ function createFetchFunction(providerInfo) {
 }
 
 // Initialize providers - always load all; enabled state is checked dynamically from live config
-const providerFiles = getProviderFiles();
-const providers = [];
+let providers = [];
 
-for (const providerInfo of providerFiles) {
-  providers.push({
-    name: providerInfo.name,
-    category: providerInfo.category,
-    categories: providerInfo.categories,
-    fetch: createFetchFunction(providerInfo)
-  });
-  console.log(`[registry] ${providerInfo.name} provider loaded`);
+function buildProviders() {
+  const providerFiles = getProviderFiles();
+  const list = [];
+  for (const providerInfo of providerFiles) {
+    list.push({
+      name: providerInfo.name,
+      category: providerInfo.category,
+      categories: providerInfo.categories,
+      serves: effectiveCategories(providerInfo.categories),
+      fetch: createFetchFunction(providerInfo)
+    });
+  }
+  return list;
+}
+
+providers = buildProviders();
+for (const provider of providers) {
+  console.log(`[registry] ${provider.name} provider loaded`);
+}
+
+// Re-read the category map after it has been edited in the admin panel.
+function reloadProviderMap() {
+  providers = buildProviders();
+  return listProviders();
 }
 
 function isProviderEnabled(name) {
@@ -330,7 +285,7 @@ function isProviderEnabled(name) {
   return config[flag] !== false;
 }
 
-function listProviders() { return providers.map(p => ({ name: p.name, category: p.category, categories: p.categories, enabled: isProviderEnabled(p.name) })); }
+function listProviders() { return providers.map(p => ({ name: p.name, category: p.category, categories: p.categories, serves: p.serves, enabled: isProviderEnabled(p.name) })); }
 function getProvider(name) {
   const p = providers.find(p => p.name === name.toLowerCase());
   if (!p) return null;
@@ -339,4 +294,19 @@ function getProvider(name) {
 
 function getCookieStats() { return lastCookieStats; }
 
-module.exports = { listProviders, getProvider, getCookieStats };
+// The effective provider -> category map currently in use.
+function getProviderMap() {
+  const map = {};
+  for (const p of providers) map[p.name] = p.categories.slice();
+  return map;
+}
+
+module.exports = {
+  listProviders,
+  getProvider,
+  getCookieStats,
+  getProviderMap,
+  reloadProviderMap,
+  providerServesCategory,
+  effectiveCategories
+};

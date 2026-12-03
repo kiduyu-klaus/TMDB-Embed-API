@@ -116,7 +116,6 @@ pre { border-radius:12px; font-size:.8rem; line-height:1.7; }
   font-size:.93rem; font-weight:650; text-decoration:none;
 }
 #panel-outbound .moviebox-proxy-card__link:hover { text-decoration:underline; }
-#panel-outbound .moviebox-proxy-card__source-copy .moviebox-proxy-toggle { width:max-content; max-width:100%; margin-top:14px; }
 #panel-outbound .moviebox-proxy-card__actions { display:flex; flex-direction:column; align-items:flex-start; gap:12px; }
 #panel-outbound .moviebox-proxy-status {
   width:100%; margin:0; padding:10px 12px; border:1px solid var(--border); border-radius:10px;

@@ -16,16 +16,16 @@
     "dub_arabic_hardsub": false,
     "dub_bengali_dub": false,
     "dub_espa_ol_latino": false,
-    "dub_french_dub": false,
+    "dub_french_dub": true,
     "dub_german_dub": false,
     "dub_hindi_dub": true,
     "dub_hindi_hardsub": false,
     "dub_indonesian_dub": false,
     "dub_indonesian_hardsub": false,
-    "dub_italian_dub": false,
+    "dub_italian_dub": true,
     "dub_japanese_dub": false,
     "dub_kannada_dub": false,
-    "dub_korean_dub": false,
+    "dub_korean_dub": true,
     "dub_kurdish_dub": false,
     "dub_kurdish_hardsub": false,
     "dub_malay_dub": false,
@@ -44,11 +44,11 @@
     "dub_thai_dub": false,
     "dub_turkish_dub": false,
     "dub_urdu_dub": false,
-    "proxy_enabled": true
+    "proxy_enabled": false
   },
   "vidfastProxyEnabled": true,
   "vidyProxyEnabled": true,
-  "bingebangProxyEnabled": true,
+  "bingebangProxyEnabled": false,
   "tmdbApiKeys": [
     "9de3de623b579f6e127c6ec603b9f74d"
   ],
@@ -68,30 +68,30 @@
   "minQualitiesRaw": "all",
   "enableUhdmoviesProvider": false,
   "enableVidlinkProvider": true,
-  "enableVideasyProvider": true,
+  "enableVideasyProvider": false,
   "enableLordflixProvider": false,
   "enableNotorrentProvider": false,
-  "enableDahmermoviesProvider": true,
+  "enableDahmermoviesProvider": false,
   "port": 8787,
   "providerCheckTmdbId": "550",
-  "enableVaplayerProvider": true,
+  "enableVaplayerProvider": false,
   "enableNetmirrorProvider": true,
   "enableCastletvProvider": true,
-  "enableOnetouchtvProvider": true,
+  "enableOnetouchtvProvider": false,
   "enableHdghartvProvider": false,
   "enableStreamflixProvider": false,
   "enableZxcstreamsProvider": false,
   "enableAnime-dekhoProvider": false,
   "animeProviderCheckTmdbId": "1363974",
   "enableVidboxProvider": false,
-  "enableSuperstreamProvider": true,
+  "enableSuperstreamProvider": false,
   "enableVidloveProvider": false,
   "providerCheckType": "series",
   "providerCheckSeriesTmdbId": "1622",
   "providerCheckSeason": 1,
   "providerCheckEpisode": 1,
   "enableWcoflixProvider": false,
-  "videasyProxyEnabled": true,
+  "videasyProxyEnabled": false,
   "vidloveProxyEnabled": false,
   "enableVidrockProvider": true,
   "enableVegamoviesProvider": false,
@@ -107,21 +107,252 @@
   "minerProxyEnabled": false,
   "titanProxyEnabled": false,
   "valkyrieProxyEnabled": false,
-  "vidrockProxyEnabled": true,
+  "vidrockProxyEnabled": false,
   "proxyAutoDownloadMinutes": 5,
-  "movieboxPreferredProxyEnabled": true,
+  "movieboxPreferredProxyEnabled": false,
   "vidfastPreferredProxyEnabled": true,
-  "vidrockPreferredProxyEnabled": true,
+  "vidrockPreferredProxyEnabled": false,
   "vidyPreferredProxyEnabled": true,
-  "bingebangPreferredProxyEnabled": true,
-  "videasyPreferredProxyEnabled": true,
-  "vidlovePreferredProxyEnabled": true,
-  "superstreamPreferredProxyEnabled": true,
-  "bowlerPreferredProxyEnabled": true,
-  "cinesrcPreferredProxyEnabled": true,
-  "barbarianPreferredProxyEnabled": true,
-  "framextvPreferredProxyEnabled": true,
-  "minerPreferredProxyEnabled": true,
-  "titanPreferredProxyEnabled": true,
-  "valkyriePreferredProxyEnabled": true
+  "bingebangPreferredProxyEnabled": false,
+  "videasyPreferredProxyEnabled": false,
+  "vidlovePreferredProxyEnabled": false,
+  "superstreamPreferredProxyEnabled": false,
+  "bowlerPreferredProxyEnabled": false,
+  "cinesrcPreferredProxyEnabled": false,
+  "barbarianPreferredProxyEnabled": false,
+  "framextvPreferredProxyEnabled": false,
+  "minerPreferredProxyEnabled": false,
+  "titanPreferredProxyEnabled": false,
+  "valkyriePreferredProxyEnabled": false,
+  "enableCinejoytvProvider": false,
+  "enableBingebangProvider": false,
+  "enableMeowtvProvider": true,
+  "enableMovieshuntProvider": false,
+  "enableValkyrieProvider": false,
+  "enableVidfastProvider": false,
+  "enableVidsrcProvider": false,
+  "enableVidyProvider": false,
+  "enableTitanProvider": false,
+  "enableMinerProvider": false,
+  "enableKisskhProvider": true,
+  "enableDuroProvider": false,
+  "enableBarbarianProvider": true,
+  "enableDexterProvider": false,
+  "enablePlayimdbProvider": false,
+  "providerMap": {
+    "4khdhub": [
+      "Movies"
+    ],
+    "barbarian": [
+      "movies_tv"
+    ],
+    "movieshunt": [
+      "Movies"
+    ],
+    "showbox": [
+      "movies_tv"
+    ],
+    "wcoflix": [
+      "Anime"
+    ],
+    "a111477": [
+      "Movies"
+    ],
+    "allwish": [
+      "Anime"
+    ],
+    "anikage": [
+      "Anime"
+    ],
+    "anikoto": [
+      "Anime"
+    ],
+    "anime-dekho": [
+      "Anime"
+    ],
+    "animekai": [
+      "Anime"
+    ],
+    "animekhor": [
+      "Anime"
+    ],
+    "animeonsen": [
+      "Anime"
+    ],
+    "animepika": [
+      "Anime"
+    ],
+    "animesalt": [
+      "Anime"
+    ],
+    "anizone": [
+      "Anime"
+    ],
+    "anv": [
+      "Anime"
+    ],
+    "bingebang": [
+      "movies_tv",
+      "Anime"
+    ],
+    "bower": [
+      "movies_tv"
+    ],
+    "byse": [
+      "movies_tv"
+    ],
+    "castletv": [
+      "movies_tv"
+    ],
+    "cinejoy": [
+      "movies_tv"
+    ],
+    "cinejoytv": [
+      "movies_tv"
+    ],
+    "cinesrc": [
+      "movies_tv"
+    ],
+    "cinestream": [
+      "movies_tv"
+    ],
+    "dahmermovies": [
+      "movies_tv"
+    ],
+    "desiflix": [
+      "Movies"
+    ],
+    "dexter": [
+      "movies_tv"
+    ],
+    "duro": [
+      "movies_tv"
+    ],
+    "flixcloud": [
+      "Anime"
+    ],
+    "framextv": [
+      "movies_tv"
+    ],
+    "hdghartv": [
+      "movies_tv"
+    ],
+    "hdmovie2": [
+      "Movies"
+    ],
+    "hexa": [
+      "movies_tv"
+    ],
+    "hianime": [
+      "Anime"
+    ],
+    "kickassanime": [
+      "Anime"
+    ],
+    "kisskh": [
+      "Anime"
+    ],
+    "mapple": [
+      "movies_tv"
+    ],
+    "megaplay": [
+      "Anime"
+    ],
+    "meowtv": [
+      "movies_tv"
+    ],
+    "miner": [
+      "movies_tv"
+    ],
+    "moviebox": [
+      "movies_tv",
+      "Anime"
+    ],
+    "moviesdrive1": [
+      "Movies"
+    ],
+    "moviesjoy": [
+      "movies_tv"
+    ],
+    "movix": [
+      "movies_tv"
+    ],
+    "netmirror": [
+      "movies_tv"
+    ],
+    "noxpulse": [
+      "movies_tv"
+    ],
+    "onetouchtv": [
+      "movies_tv"
+    ],
+    "playimdb": [
+      "movies_tv"
+    ],
+    "reanime": [
+      "Anime"
+    ],
+    "streamflix": [
+      "movies_tv"
+    ],
+    "superstream": [
+      "movies_tv"
+    ],
+    "titan": [
+      "movies_tv"
+    ],
+    "uhdmovies": [
+      "Movies"
+    ],
+    "valkyrie": [
+      "movies_tv"
+    ],
+    "vaplayer": [
+      "movies_tv"
+    ],
+    "vegamovies": [
+      "Movies"
+    ],
+    "vidbolt": [
+      "movies_tv"
+    ],
+    "vidbox": [
+      "movies_tv"
+    ],
+    "videasy": [
+      "movies_tv"
+    ],
+    "vidfast": [
+      "movies_tv"
+    ],
+    "vidlink": [
+      "movies_tv"
+    ],
+    "vidlove": [
+      "movies_tv"
+    ],
+    "vidly": [
+      "movies_tv"
+    ],
+    "vidrock": [
+      "movies_tv"
+    ],
+    "vidsrc": [
+      "movies_tv"
+    ],
+    "vidy": [
+      "movies_tv"
+    ],
+    "vixsrc": [
+      "movies_tv"
+    ],
+    "watchanimeworld": [
+      "Anime"
+    ],
+    "zxcstreams": [
+      "movies_tv"
+    ]
+  },
+  "enableMovieboxProvider": true,
+  "enableMappleProvider": false
 }

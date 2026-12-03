@@ -1,430 +1,828 @@
-const axios = require('axios').create({ timeout: 30000 });
-const cheerio = require('cheerio');
-const { getDetails } = require('../utils/tmdb');
-
-const API_BASE = "https://h5-api.aoneroom.com/wefeed-h5api-bff";
-
-const DEFAULT_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
-    "Referer": "https://moviebox.ph/",
-    "Origin": "https://moviebox.ph",
-    "X-Client-Info": '{"timezone":"Asia/Dhaka"}',
-    "X-Request-Lang": "en",
-    "Accept": "application/json",
-    "Content-Type": "application/json",
-    "sec-ch-ua": '"Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"',
-    "sec-ch-ua-mobile": "?0",
-    "sec-ch-ua-platform": '"Windows"',
-    "sec-fetch-dest": "empty",
-    "sec-fetch-mode": "cors",
-    "sec-fetch-site": "cross-site"
-};
-
-const PLAYER_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
-    "Accept": "application/json",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Cache-Control": "no-cache",
-    "Pragma": "no-cache",
-    "X-Client-Info": '{"timezone":"Asia/Dhaka"}',
-    "X-Source": "",
-    "sec-ch-ua": '"Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"',
-    "sec-ch-ua-mobile": "?0",
-    "sec-ch-ua-platform": '"Windows"',
-    "sec-fetch-dest": "empty",
-    "sec-fetch-mode": "cors",
-    "sec-fetch-site": "same-origin"
-};
-
-let cachedToken = null;
-let tokenExpiry = 0;
-
-// Helper to clean/normalize text for similarity comparison
-function normalizeTitle(title) {
-    if (!title) return '';
-    return title.toLowerCase()
-        .replace(/\[[^\]]+\]/g, '') // remove bracket info e.g. [English]
-        .replace(/\([^)]*\)/g, '')
-        .replace(/[^a-z0-9]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-}
-
-async function getGuestToken() {
-    if (cachedToken && Date.now() < tokenExpiry) {
-        return cachedToken;
-    }
-
-    try {
-        const resp = await axios.get(`${API_BASE}/home?host=moviebox.ph`, {
-            headers: DEFAULT_HEADERS,
-            timeout: 30000
-        });
-
-        let token = null;
-
-        // Try x-user header first (preferred)
-        const xUserHeader = resp.headers['x-user'];
-        if (xUserHeader) {
-            try {
-                const parsed = JSON.parse(xUserHeader);
-                token = parsed.token;
-            } catch (parseErr) {
-                console.warn("[Vidbox] Failed to parse x-user header:", parseErr.message);
-            }
-        }
-
-        // Fallback to set-cookie parsing
-        if (!token) {
-            const setCookie = resp.headers['set-cookie'];
-            if (setCookie) {
-                const cookieStr = Array.isArray(setCookie) ? setCookie.join('; ') : setCookie;
-                const match = cookieStr.match(/token=([^;]+)/);
-                if (match) {
-                    token = match[1];
-                }
-            }
-        }
-
-        if (token) {
-            cachedToken = token;
-            // Token is a JWT, usually valid for hours/days. Set safe local expiry to 1 hour.
-            tokenExpiry = Date.now() + 60 * 60 * 1000;
-            console.log("[Vidbox] Guest token obtained successfully");
-            return token;
-        } else {
-            console.warn("[Vidbox] No token found in x-user header or set-cookie");
-            console.log("[Vidbox] Response headers:", JSON.stringify(resp.headers));
-        }
-    } catch (e) {
-        console.error("[Vidbox] Failed to fetch guest token:", e.message);
-    }
-    return null;
-}
-
-async function searchMovieBoxPage(keyword, authHeaders) {
-    try {
-        const response = await axios.get('https://moviebox.ph/web/searchResult', {
-            params: { keyword },
-            headers: DEFAULT_HEADERS,
-            timeout: 30000
-        });
-        const $ = cheerio.load(response.data);
-        const paths = [...new Set($('a[href^="/moviedetail/"]').map((_, element) =>
-            String($(element).attr('href') || '').replace(/^\/moviedetail\//, '').trim()
-        ).get().filter(Boolean))].slice(0, 12);
-
-        const details = await Promise.all(paths.map(async detailPath => {
-            try {
-                const response = await axios.get(`${API_BASE}/detail`, {
-                    params: { detailPath },
-                    headers: authHeaders,
-                    timeout: 30000
-                });
-                const subject = response.data?.data?.subject;
-                if (!subject?.subjectId) return null;
-                return { ...subject, detailPath: subject.detailPath || detailPath };
-            } catch {
-                return null;
-            }
-        }));
-        return details.filter(Boolean);
-    } catch (error) {
-        console.warn(`[Vidbox] HTML search fallback failed: ${error.message}`);
-        return [];
-    }
-}
-
-async function getVidboxStreams(tmdbId, mediaType = 'movie', seasonNum = null, episodeNum = null) {
-    console.log(`[Vidbox] Fetching streams for TMDB ID: ${tmdbId}, Type: ${mediaType}`);
-
-    try {
-        // 1. Fetch details from TMDB to get the title and release year
-        const details = await getDetails(mediaType, tmdbId);
-        if (!details) {
-            console.error("[Vidbox] Failed to retrieve details from TMDB.");
-            return [];
-        }
-
-        // Prefer original_title for better matching against the search index
-        // Fall back to title/name if original is not available
-        const originalTitle = details.original_title || details.original_name || details.title || details.name || '';
-        const displayTitle = details.title || details.name || originalTitle;
-        const releaseDate = mediaType === 'movie' ? details.release_date : details.first_air_date;
-        const releaseYear = releaseDate ? releaseDate.split('-')[0] : '';
-
-        if (!originalTitle) {
-            console.error("[Vidbox] TMDB did not return a valid title/name.");
-            console.error("[Vidbox] Details:", JSON.stringify(details).slice(0, 200));
-            return [];
-        }
-
-        console.log(`[Vidbox] TMDB Title: "${originalTitle}" (${releaseYear}) | Display: "${displayTitle}"`);
-
-        // 2. Get the auth guest token
-        const token = await getGuestToken();
-        if (!token) {
-            console.error("[Vidbox] No authentication token available.");
-            return [];
-        }
-
-        const authHeaders = {
-            ...DEFAULT_HEADERS,
-            "Authorization": `Bearer ${token}`
-        };
-
-        // 3. Search for the title on the BFF API — try both original and display title
-        let items = [];
-        const titlesToTry = [originalTitle, displayTitle].filter((v, i, a) => v && a.indexOf(v) === i);
-
-        for (const searchTitle of titlesToTry) {
-            if (items.length > 0) break; // stop if we already found results
-            console.log(`[Vidbox] Searching for: "${searchTitle}"`);
-            try {
-                const searchResp = await axios.post(`${API_BASE}/subject/search`, {
-                    keyword: searchTitle,
-                    page: 1,
-                    perPage: 20
-                }, { headers: authHeaders, timeout: 30000 });
-
-                items = searchResp.data?.data?.items || [];
-                if (items.length > 0) {
-                    console.log(`[Vidbox] Search for "${searchTitle}" returned ${items.length} item(s)`);
-                }
-            } catch (searchErr) {
-                console.warn(`[Vidbox] Search for "${searchTitle}" failed: ${searchErr.message}`);
-            }
-        }
-
-        if (items.length === 0) {
-            console.log('[Vidbox] API search was rejected; trying the public search page');
-            items = await searchMovieBoxPage(originalTitle, authHeaders);
-            console.log(`[Vidbox] Public search returned ${items.length} item(s)`);
-        }
-
-        if (items.length === 0) {
-            console.log(`[Vidbox] No search results returned for keyword: "${originalTitle}"`);
-            return [];
-        }
-
-        // Normalize the TMDB original title for comparison
-        const normalizedTarget = normalizeTitle(originalTitle);
-
-        // Filter and find matching items (could be multiple for different dubs)
-        // Use looser matching: just remove brackets and alphanumerics
-        const matchedItems = items.filter(item => {
-            const normalizedItem = normalizeTitle(item.title);
-            // Require the complete normalized title. Prefix-only matching caused
-            // unrelated results such as "Fight of Fury" to match "Fight Club".
-            const itemYearMatch = item.title ? item.title.match(/\((\d{4})\)/) : null;
-            const itemYear = itemYearMatch ? itemYearMatch[1] : null;
-            const yearMatch = !itemYear || !releaseYear || itemYear === releaseYear;
-
-            return yearMatch && normalizedItem === normalizedTarget;
-        });
-
-        if (matchedItems.length === 0) {
-            console.log(`[Vidbox] No search items matched the target title: "${originalTitle}"`);
-            console.log(`[Vidbox] Available items:`, items.map(i => i.title).slice(0, 5).join(', '));
-            return [];
-        }
-
-        console.log(`[Vidbox] Found ${matchedItems.length} matching search candidate(s).`);
-
-        // Get media player domain (netfilm.world or movibox.net)
-        let playerDomain = "https://netfilm.world";
-        try {
-            const domResp = await axios.get(`${API_BASE}/media-player/get-domain`, { headers: authHeaders, timeout: 30000 });
-            if (domResp.data?.data) {
-                playerDomain = domResp.data.data.replace(/\/$/, "");
-                console.log(`[Vidbox] Player domain: ${playerDomain}`);
-            }
-        } catch (domErr) {
-            console.warn("[Vidbox] Failed to retrieve player domain, falling back to netfilm.world:", domErr.message);
-        }
-
-        // 4. Resolve streams for each matched item (dub) in parallel
-        const streamPromises = matchedItems.map(async (item) => {
-            const itemStreams = [];
-            try {
-                const subjectId = item.subjectId;
-                const detailPath = item.detailPath;
-                const itemTitle = item.title;
-
-                // Determine dub label from search item title (e.g. "One Piece [English]" -> "English")
-                let dubLabel = "Sub/Original";
-                const dubMatch = itemTitle.match(/\[([^\]]+)\]/);
-                if (dubMatch) {
-                    dubLabel = dubMatch[1];
-                }
-
-                // Fetch the detail of the item to get seasons/episodes structure
-                const detailResp = await axios.get(`${API_BASE}/detail?detailPath=${detailPath}`, { headers: authHeaders, timeout: 30000 });
-                const detailData = detailResp.data?.data || {};
-                const seasons = detailData.resource?.seasons || [];
-
-                let se = 1;
-                let ep = 1;
-
-                if (mediaType === 'movie') {
-                    // The H5 play API uses se=0, ep=0 for movies. ep=1 returns
-                    // hasResource=false even when the detail lists resolutions.
-                    se = seasons[0]?.se !== undefined ? seasons[0].se : 0;
-                    ep = 0;
-                } else {
-                    // TV Series / Anime
-                    if (seasons.length === 1 && seasons[0].se === 1 && seasons[0].maxEp > 100) {
-                        // Anime continuous absolute episode structure (e.g. One Piece)
-                        se = 1;
-                        ep = episodeNum || 1;
-                    } else {
-                        // Regular multi-season structure
-                        const matchedSeason = seasons.find(s => s.se === seasonNum);
-                        if (matchedSeason) {
-                            se = seasonNum;
-                            ep = episodeNum || 1;
-                        } else {
-                            // If the season is not found, skip this candidate as it does not cover the requested season
-                            console.log(`[Vidbox] Season ${seasonNum} not found in "${itemTitle}". Available seasons:`, seasons.map(s => s.se).join(', '));
-                            return [];
-                        }
-                    }
-                }
-
-                // FIX: Use the actual playerDomain for both movies AND TV, not hardcoded movibox.net
-                // The anti-hotlinking check needs the correct domain that the API returned
-                const refererDomain = playerDomain;
-
-                // FIX: Use correct path for the referer based on mediaType
-                // Movies use /movies/ path, TV uses /tv/ path
-                const refererPath = mediaType === 'movie' ? 'movies' : 'tv';
-                const playerReferer = `${refererDomain}/spa/videoPlayPage/${refererPath}/${detailPath}?id=${subjectId}&type=/${refererPath}/detail&detailSe=${mediaType === 'movie' ? '' : se}&detailEp=${mediaType === 'movie' ? '' : ep}&lang=en`;
-
-                const playPath = `/subject/play?subjectId=${subjectId}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(detailPath)}`;
-                const playBases = [API_BASE, `${refererDomain}/wefeed-h5api-bff`];
-                let playResp;
-                let lastPlayError;
-                for (const playBase of [...new Set(playBases)]) {
-                    const playUrl = `${playBase}${playPath}`;
-                    console.log(`[Vidbox] Play URL: ${playUrl}`);
-                    try {
-                        playResp = await axios.get(playUrl, {
-                            headers: {
-                                ...PLAYER_HEADERS,
-                                "Referer": playerReferer,
-                                "Authorization": `Bearer ${token}`
-                            },
-                            timeout: 30000
-                        });
-                        if (playResp.data?.data?.hasResource) break;
-                    } catch (error) {
-                        lastPlayError = error;
-                        console.warn(`[Vidbox] Play host ${new URL(playBase).host} failed: ${error.message}`);
-                    }
-                }
-                if (!playResp && lastPlayError) throw lastPlayError;
-
-                const playData = playResp.data?.data || {};
-                if (!playData.hasResource) {
-                    console.log(`[Vidbox] No resource for "${itemTitle}" (se=${se}, ep=${ep})`);
-                    return [];
-                }
-
-                const streams = playData.streams || [];
-                const dash = playData.dash || [];
-
-                console.log(`[Vidbox] "${itemTitle}" (se=${se}, ep=${ep}): ${streams.length} MP4 streams, ${dash.length} DASH streams`);
-
-                // Fetch subtitles/captions if any stream/dash item exists
-                const subs = [];
-                let firstStreamId = null;
-                let streamFormat = "MP4";
-
-                if (streams.length > 0) {
-                    firstStreamId = streams[0].id;
-                    streamFormat = streams[0].format || "MP4";
-                } else if (dash.length > 0) {
-                    firstStreamId = dash[0].id;
-                    streamFormat = dash[0].format || "DASH";
-                }
-
-                if (firstStreamId) {
-                    try {
-                        const capUrl = `${API_BASE}/subject/caption?format=${streamFormat}&id=${firstStreamId}&subjectId=${subjectId}&detailPath=${detailPath}`;
-                        const capResp = await axios.get(capUrl, { headers: authHeaders, timeout: 30000 });
-                        const captions = capResp.data?.data?.captions || capResp.data?.data || [];
-
-                        if (Array.isArray(captions)) {
-                            captions.forEach(cap => {
-                                if (cap.url) {
-                                    subs.push({
-                                        url: cap.url,
-                                        label: cap.lanName || 'Unknown',
-                                        lang: cap.lan || 'en',
-                                        format: cap.url.includes('.vtt') ? 'vtt' : 'srt'
-                                    });
-                                }
-                            });
-                        }
-                    } catch (capErr) {
-                        // ignore caption errors silently
-                    }
-                }
-
-                // Add direct MP4 streams
-                streams.forEach(s => {
-                    if (s.url) {
-                        itemStreams.push({
-                            name: `Vidbox - ${dubLabel} (${s.resolutions}p)`,
-                            title: `${displayTitle} - ${dubLabel} (${s.resolutions}p)`,
-                            url: s.url,
-                            quality: `${s.resolutions}p`,
-                            type: 'mp4',
-                            provider: 'vidbox',
-                            subtitles: subs,
-                            headers: {
-                                "Referer": `${refererDomain}/`,
-                                "User-Agent": PLAYER_HEADERS["User-Agent"]
-                            }
-                        });
-                    }
-                });
-
-                // Add DASH streams
-                dash.forEach(d => {
-                    if (d.url) {
-                        itemStreams.push({
-                            name: `Vidbox DASH - ${dubLabel} (${d.resolutions}p)`,
-                            title: `${displayTitle} - DASH ${dubLabel} (${d.resolutions}p)`,
-                            url: d.url,
-                            quality: `${d.resolutions}p`,
-                            type: 'dash',
-                            provider: 'vidbox',
-                            subtitles: subs,
-                            headers: {
-                                "Referer": `${refererDomain}/`,
-                                "User-Agent": PLAYER_HEADERS["User-Agent"]
-                            }
-                        });
-                    }
-                });
-
-            } catch (candErr) {
-                console.error(`[Vidbox] Error resolving candidate "${item.title}":`, candErr.message);
-            }
-            return itemStreams;
-        });
-
-        const streamResults = await Promise.all(streamPromises);
-        const allStreams = streamResults.flat();
-
-        console.log(`[Vidbox] Resolved ${allStreams.length} total stream(s) in parallel.`);
-        return allStreams;
-
-    } catch (err) {
-        console.error("[Vidbox] Main error:", err.message);
-        return [];
-    }
-}
-
-module.exports = { getVidboxStreams };
+/**
+ * moviebox - Built from src/moviebox/
+ * Non-bypass compatibility update; source patch version code: 50020133
+ */
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var __async = (__this, __arguments, generator) => {
+  return new Promise((resolve, reject) => {
+    var fulfilled = (value) => {
+      try {
+        step(generator.next(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var rejected = (value) => {
+      try {
+        step(generator.throw(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+    step((generator = generator.apply(__this, __arguments)).next());
+  });
+};
+
+// src/moviebox/constants.js
+var API_BASE = "https://api3.aoneroom.com";
+var PLAYER_BASE = "https://moviebox.ph";
+var PLAYER_USER_AGENT = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36";
+var HOST_POOL = [
+  "https://api6.aoneroom.com",
+  "https://api5.aoneroom.com",
+  "https://api4.aoneroom.com",
+  "https://api4sg.aoneroom.com",
+  "https://api3.aoneroom.com"
+];
+var KEY_B64_DEFAULT = "NzZpUmwwN3MweFNOOWpxbUVXQXQ3OUVCSlp1bElRSXNWNjRGWnIyTw==";
+var KEY_B64_ALT = "WHFuMm5uTzQxL0w5Mm8xaXVYaFNMSFRiWHZZNFo1Wlo2Mm04bVNMQQ==";
+var TMDB_API_KEY = "1865f43a0549ca50d341dd9ab8b29f49";
+var TMDB_BASE_URL = "https://api.themoviedb.org/3";
+var movieBoxRequestSequence = 0;
+var movieBoxBaseFetch = globalThis.fetch.bind(globalThis);
+try {
+  movieBoxBaseFetch = require("undici").fetch;
+  console.log("[VidBox][fetch] using undici.fetch for proxy dispatcher compatibility");
+} catch (error) {
+  console.warn(`[VidBox][fetch] undici unavailable; using global fetch: ${error.message}`);
+}
+var movieBoxNativeFetch = async function(input, options = {}) {
+  const requestId = ++movieBoxRequestSequence;
+  const requestUrl = input && typeof input === "object" && typeof input.url === "string" ? input.url : String(input);
+  const method = String(options.method || (input && input.method) || "GET").toUpperCase();
+  const started = Date.now();
+  console.log(`[VidBox][request ${requestId}] ${method} ${requestUrl}`);
+  try {
+    const response = await movieBoxBaseFetch(input, options);
+    console.log(`[VidBox][response ${requestId}] ${response.status} ${method} ${requestUrl} (${Date.now() - started}ms)`);
+    return response;
+  } catch (error) {
+    console.error(`[VidBox][network-error ${requestId}] ${method} ${requestUrl} (${Date.now() - started}ms): ${error.message}`);
+    throw error;
+  }
+};
+var movieBoxConfig = {};
+try {
+  movieBoxConfig = require("../utils/config").config || {};
+} catch (error) {
+  console.warn("[MovieBox] Config utility unavailable; proxy settings default to disabled");
+}
+var movieBoxFetch = movieBoxNativeFetch;
+try {
+  var providerProxy = require("../utils/providerProxy");
+  var movieBoxProxy = providerProxy.createProviderProxy({
+    provider: "MovieBox",
+    config: movieBoxConfig,
+    settingKey: "enableMovieboxProxy",
+    preferredSettingKey: "enableMovieboxPreferredProxy",
+    tracedFetch: movieBoxNativeFetch,
+    bypassOrigins: [TMDB_BASE_URL]
+  });
+  movieBoxFetch = movieBoxProxy.fetch;
+} catch (error) {
+  console.warn(`[MovieBox] Provider proxy unavailable; using direct fetch: ${error.message}`);
+}
+var BRAND_MODELS = {
+  "Samsung": ["SM-S918B", "SM-A528B", "SM-M336B"],
+  "Xiaomi": ["2201117TI", "M2012K11AI", "Redmi Note 11"],
+  "OnePlus": ["LE2111", "CPH2449", "IN2023"],
+  "Google": ["Pixel 6", "Pixel 7", "Pixel 8"],
+  "Realme": ["RMX3085", "RMX3360", "RMX3551"]
+};
+var TOKEN_URL = "https://apig.inmoviebox.com/wefeed-mobile-bff/tab/ranking-list?tabId=0&categoryType=4516404531735022304&page=1&perPage=1";
+var PACKAGE_INFO = {
+  package_name: "com.community.mbox.in",
+  version_name: "4.0.03.0920.03",
+  version_code: 50020133
+};
+
+// src/moviebox/utils.js
+var import_crypto_js = __toESM(require("crypto-js"));
+var SECRET_KEY_DEFAULT = import_crypto_js.default.enc.Base64.parse(
+  import_crypto_js.default.enc.Base64.parse(KEY_B64_DEFAULT).toString(import_crypto_js.default.enc.Utf8)
+);
+var SECRET_KEY_ALT = import_crypto_js.default.enc.Base64.parse(
+  import_crypto_js.default.enc.Base64.parse(KEY_B64_ALT).toString(import_crypto_js.default.enc.Utf8)
+);
+var deviceId = "";
+var selectedBrand = "";
+var selectedModel = "";
+var bearerToken = null;
+function decodeJwtExpiry(token) {
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2)
+      return 0;
+    let base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (base64.length % 4) {
+      base64 += "=";
+    }
+    const parsed = import_crypto_js.default.enc.Base64.parse(base64).toString(import_crypto_js.default.enc.Utf8);
+    const json = JSON.parse(parsed);
+    return json.exp || 0;
+  } catch (e) {
+    return 0;
+  }
+}
+function isTokenValid(token) {
+  if (!token)
+    return false;
+  const exp = decodeJwtExpiry(token);
+  return exp > Date.now() / 1e3 + 3600;
+}
+function getCachedToken() {
+  return __async(this, null, function* () {
+    if (isTokenValid(bearerToken))
+      return bearerToken;
+    console.log("[MovieBox] Fetching fresh anonymous token...");
+    const url = TOKEN_URL;
+    const res = yield movieBoxRequest("GET", url, null, {}, true);
+    if (res && res.headers) {
+      const xUser = res.headers.get("x-user");
+      if (xUser) {
+        try {
+          const xUserJson = JSON.parse(xUser);
+          const token = xUserJson.token;
+          if (token && isTokenValid(token)) {
+            bearerToken = token;
+            return token;
+          }
+        } catch (e) {
+          console.error("[MovieBox] Failed to parse x-user header for token", e);
+        }
+      }
+    }
+    return bearerToken || "";
+  });
+}
+function initializeSession() {
+  if (!deviceId) {
+    let chars = "0123456789abcdef";
+    for (let i = 0; i < 32; i++) {
+      deviceId += chars[Math.floor(Math.random() * 16)];
+    }
+    const brands = Object.keys(BRAND_MODELS);
+    selectedBrand = brands[Math.floor(Math.random() * brands.length)];
+    const models = BRAND_MODELS[selectedBrand];
+    selectedModel = models[Math.floor(Math.random() * models.length)];
+  }
+}
+function md5(input) {
+  return import_crypto_js.default.MD5(input).toString(import_crypto_js.default.enc.Hex);
+}
+function hmacMd5(key, data) {
+  return import_crypto_js.default.HmacMD5(data, key).toString(import_crypto_js.default.enc.Base64);
+}
+function generateXClientToken(timestamp) {
+  const ts = (timestamp || Date.now()).toString();
+  const reversed = ts.split("").reverse().join("");
+  const hash = md5(reversed);
+  return `${ts},${hash}`;
+}
+function buildCanonicalString(method, accept, contentType, url, body, timestamp) {
+  let path = "";
+  let query = "";
+  try {
+    const urlObj = new URL(url);
+    path = urlObj.pathname;
+    const params = Array.from(urlObj.searchParams.keys()).sort();
+    if (params.length > 0) {
+      query = params.map((key) => {
+        const values = urlObj.searchParams.getAll(key);
+        return values.map((val) => `${key}=${val}`).join("&");
+      }).join("&");
+    }
+  } catch (e) {
+    if (url.includes("?")) {
+      const parts = url.split("?");
+      path = parts[0].replace(/https?:\/\/[^\/]+/, "");
+      const qParts = parts[1].split("&").sort();
+      query = qParts.join("&");
+    } else {
+      path = url.replace(/https?:\/\/[^\/]+/, "");
+    }
+  }
+  const canonicalUrl = query ? `${path}?${query}` : path;
+  let bodyHash = "";
+  let bodyLength = "";
+  if (body) {
+    const bodyWords = import_crypto_js.default.enc.Utf8.parse(body);
+    const totalBytes = bodyWords.sigBytes;
+    bodyHash = md5(bodyWords);
+    bodyLength = totalBytes.toString();
+  }
+  return `${method.toUpperCase()}
+${accept || ""}
+${contentType || ""}
+${bodyLength}
+${timestamp}
+${bodyHash}
+` + canonicalUrl;
+}
+function generateXTrSignature(method, accept, contentType, url, body, useAltKey = false, customTimestamp = null) {
+  const timestamp = customTimestamp || Date.now();
+  const canonical = buildCanonicalString(method, accept, contentType, url, body, timestamp);
+  const secret = useAltKey ? SECRET_KEY_ALT : SECRET_KEY_DEFAULT;
+  const signatureB64 = hmacMd5(secret, canonical);
+  return `${timestamp}|2|${signatureB64}`;
+}
+function movieBoxRequest(_0, _1) {
+  return __async(this, arguments, function* (method, url, body = null, customHeaders = {}, isTokenFetch = false) {
+    console.log(`[VidBox][api] ${method} ${url} tokenFetch=${isTokenFetch}`);
+    initializeSession();
+    const timestamp = Date.now();
+    const xClientToken = generateXClientToken(timestamp);
+    const headerContentType = customHeaders["Content-Type"] || (body ? "application/json; charset=utf-8" : "application/json");
+    const accept = customHeaders["Accept"] || "application/json";
+    const xTrSignature = generateXTrSignature(method, accept, headerContentType, url, body, false, timestamp);
+    const xClientInfo = JSON.stringify(__spreadProps(__spreadValues({}, PACKAGE_INFO), {
+      os: "android",
+      os_version: "14",
+      device_id: deviceId,
+      install_store: "official",
+      gaid: "1b2212c1-dadf-43c3-a0c8-bd6ce48ae22d",
+      brand: selectedBrand.toLowerCase(),
+      model: selectedModel,
+      system_language: "en",
+      net: "NETWORK_WIFI",
+      region: "IN",
+      timezone: "Asia/Calcutta",
+      sp_code: ""
+    }));
+    const headers = __spreadValues({
+      "Accept": accept,
+      "Content-Type": headerContentType,
+      "x-client-token": xClientToken,
+      "x-tr-signature": xTrSignature,
+      "User-Agent": `${PACKAGE_INFO.package_name}/${PACKAGE_INFO.version_code} (Linux; U; Android 14; en_IN; ${selectedModel}; Build/UD1A.230803.041; Cronet/145.0.7582.0)`,
+      "x-client-info": xClientInfo,
+      "x-client-status": "0"
+    }, customHeaders);
+    if (!isTokenFetch) {
+      const token = yield getCachedToken();
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+    }
+    const options = {
+      method,
+      headers
+    };
+    if (body) {
+      options.body = body;
+    }
+    let originalUrl;
+    try {
+      originalUrl = new URL(url);
+    } catch (_) {
+      return null;
+    }
+    const apiHosts = new Set(HOST_POOL.map((host) => new URL(host).host));
+    const hosts = apiHosts.has(originalUrl.host) ? [originalUrl.host, ...HOST_POOL.map((host) => new URL(host).host).filter((host) => host !== originalUrl.host)] : [originalUrl.host];
+    const maxAttempts = Math.min(3, hosts.length);
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const requestUrl = new URL(originalUrl.toString());
+        requestUrl.host = hosts[attempt];
+        console.log(`[VidBox][api-attempt] ${method} ${requestUrl.toString()} attempt=${attempt + 1}/${maxAttempts}`);
+        const res = yield movieBoxFetch(requestUrl.toString(), options);
+        if (!res.ok) {
+          console.warn(`[VidBox][api-status] ${res.status} ${method} ${requestUrl.toString()} attempt=${attempt + 1}/${maxAttempts}`);
+          if ((res.status === 403 || res.status === 429 || res.status >= 500) && attempt + 1 < maxAttempts) {
+            console.warn(`[VidBox][api-retry] retrying after HTTP ${res.status}`);
+            continue;
+          }
+          return null;
+        }
+        const text = yield res.text();
+        let parsed = null;
+        try {
+          parsed = JSON.parse(text);
+        } catch (e) {
+          parsed = text;
+        }
+        if (res.headers) {
+          const xUser = res.headers.get("x-user");
+          if (xUser) {
+            try {
+              const xUserJson = JSON.parse(xUser);
+              const token = xUserJson.token;
+              if (token && isTokenValid(token)) {
+                bearerToken = token;
+              }
+            } catch (e) {
+            }
+          }
+        }
+        return {
+          data: parsed,
+          headers: res.headers
+        };
+      } catch (err) {
+        if (attempt + 1 === maxAttempts) {
+          console.error("[MovieBox Request Error]", err.message);
+          return null;
+        }
+      }
+    }
+    return null;
+  });
+}
+function fetchTmdbDetails(tmdbId, mediaType) {
+  return __async(this, null, function* () {
+    var _a;
+    try {
+      const url = `${TMDB_BASE_URL}/${mediaType}/${tmdbId}?api_key=${TMDB_API_KEY}&append_to_response=external_ids`;
+      const res = yield movieBoxFetch(url, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+          "Accept": "application/json",
+          "Connection": "keep-alive"
+        }
+      });
+      console.log(`[VidBox][tmdb] ${res.status} ${url}`);
+      const data = yield res.json();
+      const details = {
+        title: mediaType === "movie" ? data.title || data.original_title : data.name || data.original_name,
+        year: (data.release_date || data.first_air_date || "").substring(0, 4),
+        imdbId: (_a = data.external_ids) == null ? void 0 : _a.imdb_id,
+        originalTitle: data.original_title || data.original_name
+      };
+      console.log(`[VidBox][tmdb-details] title=${details.title} year=${details.year} imdb=${details.imdbId || "none"}`);
+      return details;
+    } catch (e) {
+      console.error("[MovieBox TMDB Error]", e.message);
+      return null;
+    }
+  });
+}
+function normalizeTitle(s) {
+  if (!s)
+    return "";
+  return String(s).replace(/\[[^\]]*\]/g, " ").replace(/\([^)]*\)/g, " ").replace(/\b(dub|dubbed|hd|4k|hindi|tamil|telugu|dual audio)\b/gi, " ").trim().toLowerCase().replace(/:/g, " ").replace(/[^\w\s]/g, " ").replace(/\s+/g, " ");
+}
+function parseQualityNumber(value) {
+  const match = String(value || "").match(/(\d{3,4})/);
+  return match ? parseInt(match[1], 10) : 0;
+}
+function getFormatType(url) {
+  const u = String(url || "").toLowerCase();
+  if (u.includes(".mpd"))
+    return "DASH";
+  if (u.includes(".m3u8"))
+    return "HLS";
+  if (u.includes(".mp4"))
+    return "MP4";
+  if (u.includes(".mkv"))
+    return "MKV";
+  return "VIDEO";
+}
+function extractPolicyResource(signCookie) {
+  var _a, _b;
+  if (!signCookie || typeof signCookie !== "string")
+    return null;
+  const edgeMatch = signCookie.match(/Edge-Cache-Cookie=urlprefix=([^:;\s]+)/);
+  if (edgeMatch) {
+    try {
+      let std = edgeMatch[1].replace(/_/g, "/").replace(/-/g, "+");
+      const rem = (4 - std.length % 4) % 4;
+      if (rem > 0)
+        std += "=".repeat(rem);
+      const decoded = import_crypto_js.default.enc.Base64.parse(std).toString(import_crypto_js.default.enc.Utf8).replace(/\/+$/, "");
+      if (decoded)
+        return `${decoded}/index.mpd`;
+    } catch (_) {
+    }
+  }
+  const cfMatch = signCookie.match(/CloudFront-Policy=([^;]+)/);
+  if (cfMatch) {
+    try {
+      const policyRaw = cfMatch[1];
+      let cfB64 = policyRaw.replace(/-/g, "+").replace(/~/g, "/").replace(/_/g, "=");
+      const rem = cfB64.length % 4;
+      if (rem > 0)
+        cfB64 += "=".repeat(rem);
+      let decodedJson = null;
+      try {
+        decodedJson = import_crypto_js.default.enc.Base64.parse(cfB64).toString(import_crypto_js.default.enc.Utf8);
+      } catch (_) {
+        let stdB64 = policyRaw.replace(/-/g, "+").replace(/_/g, "/");
+        const rem2 = stdB64.length % 4;
+        if (rem2 > 0)
+          stdB64 += "=".repeat(rem2);
+        decodedJson = import_crypto_js.default.enc.Base64.parse(stdB64).toString(import_crypto_js.default.enc.Utf8);
+      }
+      if (decodedJson) {
+        const root = JSON.parse(decodedJson);
+        const resource = (_b = (_a = root == null ? void 0 : root.Statement) == null ? void 0 : _a[0]) == null ? void 0 : _b.Resource;
+        if (resource && typeof resource === "string") {
+          const trimmed = resource.replace(/[\*\/]+$/, "");
+          return trimmed.toLowerCase().endsWith(".mpd") ? trimmed : `${trimmed}/index.mpd`;
+        }
+      }
+    } catch (_) {
+    }
+  }
+  return null;
+}
+
+// src/moviebox/index.js
+function getVidboxStreams(tmdbId, mediaType, seasonNum = 1, episodeNum = 1) {
+  return __async(this, null, function* () {
+    const started = Date.now();
+    console.log(`[VidBox][start] tmdb=${tmdbId} type=${mediaType} season=${seasonNum} episode=${episodeNum}`);
+    const details = yield fetchTmdbDetails(tmdbId, mediaType);
+    if (!details) {
+      console.warn(`[VidBox][finish] no TMDB details elapsed=${Date.now() - started}ms`);
+      return [];
+    }
+    let subjects = yield searchMovieBox(details.title);
+    console.log(`[VidBox][search-result] query=${details.title} subjects=${subjects.length}`);
+    let bestMatch = findBestMatch(subjects, details.title, details.year, mediaType);
+    if (!bestMatch && details.originalTitle && details.originalTitle !== details.title) {
+      subjects = yield searchMovieBox(details.originalTitle);
+      console.log(`[VidBox][search-result] query=${details.originalTitle} subjects=${subjects.length}`);
+      bestMatch = findBestMatch(subjects, details.originalTitle, details.year, mediaType);
+    }
+    if (bestMatch) {
+      console.log(`[VidBox][match] subjectId=${bestMatch.subjectId} title=${bestMatch.title} year=${bestMatch.year || bestMatch.releaseDate || "unknown"}`);
+      const s = mediaType === "tv" ? seasonNum : 0;
+      const e = mediaType === "tv" ? episodeNum : 0;
+      const streams = yield getStreamLinks(bestMatch.subjectId, s, e, details.title, mediaType);
+      console.log(`[VidBox][finish] streams=${streams.length} elapsed=${Date.now() - started}ms`);
+      return streams;
+    }
+    console.warn(`[VidBox][finish] no matching content title=${details.title} elapsed=${Date.now() - started}ms`);
+    return [];
+  });
+}
+function searchMovieBox(query) {
+  return __async(this, null, function* () {
+    const url = `${API_BASE}/wefeed-mobile-bff/subject-api/search/v2`;
+    const body = JSON.stringify({ page: 1, perPage: 20, keyword: query, restrictKid: 1 });
+    const response = yield movieBoxRequest("POST", url, body);
+    if (response && response.data && response.data.data && response.data.data.results) {
+      let allSubjects = [];
+      response.data.data.results.forEach((group) => {
+        if (group.subjects) {
+          allSubjects = allSubjects.concat(group.subjects);
+        }
+      });
+      console.log(`[VidBox][search] query=${query} groups=${response.data.data.results.length} subjects=${allSubjects.length}`);
+      return allSubjects;
+    }
+    console.warn(`[VidBox][search] query=${query} returned no results`);
+    return [];
+  });
+}
+function findBestMatch(subjects, tmdbTitle, tmdbYear, mediaType) {
+  const normTmdbTitle = normalizeTitle(tmdbTitle);
+  const targetType = mediaType === "movie" ? 1 : 2;
+  let bestMatch = null;
+  let bestScore = 0;
+  for (const subject of subjects) {
+    if (subject.subjectType !== targetType)
+      continue;
+    const title = subject.title;
+    const normTitle = normalizeTitle(title);
+    const year = subject.year || (subject.releaseDate ? subject.releaseDate.substring(0, 4) : null);
+    let score = 0;
+    if (normTitle === normTmdbTitle)
+      score += 50;
+    else if (normTitle.includes(normTmdbTitle) || normTmdbTitle.includes(normTitle))
+      score += 15;
+    if (tmdbYear && year && tmdbYear == year)
+      score += 35;
+    if (score > bestScore) {
+      bestScore = score;
+      bestMatch = subject;
+    }
+  }
+  if (bestScore >= 40)
+    return bestMatch;
+  return null;
+}
+function getPlaybackPage(subjectData, subjectId) {
+  const candidates = [subjectData.detailPath, subjectData.detail_path, subjectData.path, subjectData.slug];
+  let detailPath = candidates.find((value) => typeof value === "string" && value.trim());
+  let webBase = PLAYER_BASE;
+  for (const value of [subjectData.detailDomain, subjectData.webDomain, subjectData.webUrl, subjectData.detailUrl, subjectData.shareUrl]) {
+    if (typeof value !== "string")
+      continue;
+    try {
+      const parsed = new URL(value.startsWith("http") ? value : `https://${value}`);
+      if (!parsed.hostname.endsWith("aoneroom.com"))
+        webBase = parsed.origin;
+      if (!detailPath && parsed.pathname && parsed.pathname !== "/")
+        detailPath = parsed.pathname;
+      break;
+    } catch (e) {
+    }
+  }
+  if (!detailPath)
+    return { webBase, referer: `${webBase}/` };
+  detailPath = detailPath.replace(/^\/+/, "").replace(/^movies\//, "");
+  const pageUrl = new URL(`/movies/${detailPath}`, `${webBase}/`);
+  pageUrl.searchParams.set("id", subjectId);
+  pageUrl.searchParams.set("type", "/movie/detail");
+  pageUrl.searchParams.set("detailSe", "");
+  pageUrl.searchParams.set("detailEp", "");
+  pageUrl.searchParams.set("lang", "en");
+  return { webBase, detailPath, referer: pageUrl.toString() };
+}
+function collectStreams(playData) {
+  var _a, _b;
+  const streams = Array.isArray(playData == null ? void 0 : playData.streams) ? [...playData.streams] : [];
+  for (const [key, format] of [["netDash", "DASH"], ["netHls", "HLS"]]) {
+    const value = (_b = playData == null ? void 0 : playData[key]) != null ? _b : (_a = playData == null ? void 0 : playData.data) == null ? void 0 : _a[key];
+    const values = Array.isArray(value) ? value : value ? [value] : [];
+    for (const item of values) {
+      if (typeof item === "string")
+        streams.push({ url: item, format });
+      else if (item && typeof item === "object") {
+        if (item.url || item.playUrl || item.resourceLink || item.streamUrl)
+          streams.push(__spreadProps(__spreadValues({}, item), { format: item.format || format }));
+        else
+          for (const [resolution, url] of Object.entries(item)) {
+            if (typeof url === "string" && /^https?:\/\//i.test(url))
+              streams.push({ url, resolution, format });
+            else if (url && typeof url === "object")
+              streams.push(__spreadProps(__spreadValues({}, url), { resolution: url.resolution || resolution, format: url.format || format }));
+          }
+      }
+    }
+  }
+  const seen = /* @__PURE__ */ new Set();
+  return streams.filter((stream) => {
+    const key = (stream == null ? void 0 : stream.url) || (stream == null ? void 0 : stream.playUrl) || (stream == null ? void 0 : stream.resourceLink) || (stream == null ? void 0 : stream.streamUrl);
+    if (!key || seen.has(key))
+      return false;
+    seen.add(key);
+    return true;
+  });
+}
+function getAudioLabel(stream, fallbackLanguage) {
+  var _a, _b;
+  const rawLanguage = [stream.languageName, stream.lanName, stream.language, stream.lan, fallbackLanguage].find((value) => typeof value === "string" && value.trim()) || "Unknown";
+  let language = rawLanguage.replace(/\bdub\b/gi, " ").replace(/\baudio\b/gi, " ").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  const languageNames = {
+    ar: "Arabic",
+    bn: "Bengali",
+    de: "German",
+    en: "English",
+    es: "Spanish",
+    fr: "French",
+    hi: "Hindi",
+    id: "Indonesian",
+    it: "Italian",
+    ja: "Japanese",
+    ko: "Korean",
+    ml: "Malayalam",
+    mr: "Marathi",
+    pt: "Portuguese",
+    ru: "Russian",
+    ta: "Tamil",
+    te: "Telugu",
+    th: "Thai",
+    tr: "Turkish",
+    ur: "Urdu",
+    vi: "Vietnamese",
+    zh: "Chinese"
+  };
+  const languageCode = (_b = (_a = language.match(/^([a-z]{2,3})(?:\s|$)/i)) == null ? void 0 : _a[1]) == null ? void 0 : _b.toLowerCase();
+  if (languageCode && languageNames[languageCode]) {
+    language = languageNames[languageCode];
+  } else if (language) {
+    language = language.charAt(0).toUpperCase() + language.slice(1);
+  } else {
+    language = "Unknown";
+  }
+  return `${language} Audio`;
+}
+function getStreamLinks(subjectId, season = 0, episode = 0, mediaTitle = "", mediaType = "movie") {
+  return __async(this, null, function* () {
+    const subjectUrl = `${API_BASE}/wefeed-mobile-bff/subject-api/get?subjectId=${subjectId}`;
+    console.log(`[VidBox][subject] subjectId=${subjectId} url=${subjectUrl}`);
+    const detailRes = yield movieBoxRequest("GET", subjectUrl);
+    if (!detailRes || !detailRes.data || !detailRes.data.data) {
+      console.warn(`[VidBox][subject] no detail data subjectId=${subjectId}`);
+      return [];
+    }
+    const subjectData = detailRes.data.data;
+    const playbackPage = getPlaybackPage(subjectData, subjectId);
+    const subjectIds = [];
+    let originalLang = "Original";
+    const dubs = subjectData.dubs;
+    if (Array.isArray(dubs)) {
+      dubs.forEach((dub) => {
+        if (dub.subjectId == subjectId) {
+          originalLang = dub.lanName || "Original";
+        } else {
+          subjectIds.push({ id: dub.subjectId, lang: dub.lanName });
+        }
+      });
+    }
+    subjectIds.unshift({ id: subjectId, lang: originalLang });
+    console.log(`[VidBox][subject] subjectId=${subjectId} languages=${subjectIds.map((item) => item.lang || "unknown").join(",")}`);
+    const allStreams = [];
+    const playbackHeaders = {
+      "Origin": playbackPage.webBase,
+      "Referer": playbackPage.referer,
+      "User-Agent": PLAYER_USER_AGENT,
+      "x-request-lang": "en",
+      "x-vip-restrict": "0",
+      "x-no-high-risk-restrict": "0"
+    };
+    for (const item of subjectIds) {
+      try {
+        const playParams = new URLSearchParams({ subjectId: item.id, se: season, ep: episode, streamSignType: "1" });
+        if (playbackPage.detailPath)
+          playParams.set("detailPath", playbackPage.detailPath);
+        playParams.set("supportCodecs[hevc]", "1");
+        playParams.set("supportCodecs[h264]", "1");
+        const playUrl = `${API_BASE}/wefeed-mobile-bff/subject-api/play-info?${playParams.toString()}`;
+        console.log(`[VidBox][play-info] subjectId=${item.id} season=${season} episode=${episode} url=${playUrl}`);
+        const playRes = yield movieBoxRequest("GET", playUrl, null, playbackHeaders);
+        let hasValidStream = false;
+        if (playRes && playRes.data && playRes.data.data) {
+          const playData = playRes.data.data;
+          const streamsList = collectStreams(playData);
+          console.log(`[VidBox][play-info-result] subjectId=${item.id} candidateStreams=${streamsList.length}`);
+          if (Array.isArray(streamsList) && streamsList.length > 0) {
+            for (const stream of streamsList) {
+              const rawStreamUrl = stream.url || stream.playUrl || stream.resourceLink || stream.streamUrl || "";
+              const signCookie = stream.signCookie || null;
+              const policyUrl = extractPolicyResource(signCookie);
+              const finalStreamUrl = policyUrl || rawStreamUrl;
+              if (!finalStreamUrl)
+                continue;
+              if (finalStreamUrl.includes("b164fbfb4347792950bdfbfb563d39d9"))
+                continue;
+              if (finalStreamUrl === rawStreamUrl && rawStreamUrl.includes("/other/2026/09/"))
+                continue;
+              let formatType = getFormatType(finalStreamUrl);
+              if (stream.format) {
+                const declaredFormat = String(stream.format).toUpperCase();
+                formatType = ["DASH", "HLS", "MP4", "MKV"].includes(declaredFormat) ? declaredFormat : getFormatType(finalStreamUrl);
+              }
+              const qualLabel = stream.resolutions || stream.resolution || stream.quality || "Auto";
+              const qualNum = parseQualityNumber(qualLabel);
+              const quality = qualNum ? `${qualNum}p` : "Auto";
+              const audioLabel = getAudioLabel(stream, item.lang);
+              const streamId = stream.id || `${item.id}|${season}|${episode}`;
+              const subtitles = yield fetchSubtitles(item.id, streamId, item.lang);
+              console.log(`[VidBox][stream] subjectId=${item.id} streamId=${streamId} format=${formatType} quality=${quality} subtitles=${subtitles.length} url=${finalStreamUrl}`);
+              const signHeaderKey = stream.signHeaderKey || stream.sign_header_key || "Cookie";
+              allStreams.push({
+                name: "MovieBox",
+                title: `${mediaTitle}${season > 0 ? ` S${season}E${episode}` : ""} - ${quality} (${audioLabel}) [${formatType}]`,
+                url: finalStreamUrl,
+                quality,
+                headers: __spreadValues(__spreadValues({}, playbackHeaders), signCookie ? { [signHeaderKey]: signCookie } : {}),
+                subtitles,
+                provider: "moviebox"
+              });
+              hasValidStream = true;
+            }
+          }
+          if (!hasValidStream) {
+            let detectors = playData.resourceDetectors;
+            if (!Array.isArray(detectors)) {
+              detectors = subjectData.resourceDetectors;
+            }
+            if (Array.isArray(detectors)) {
+              for (const detector of detectors) {
+                if (Array.isArray(detector.resolutionList)) {
+                  for (const video of detector.resolutionList) {
+                    if (!video.resourceLink)
+                      continue;
+                    const se = video.se != null ? video.se : 0;
+                    const ep = video.ep != null ? video.ep : 0;
+                    if ((season > 0 || episode > 0) && (se !== season || ep !== episode)) {
+                      continue;
+                    }
+                    const quality = video.resolution ? `${video.resolution}p` : "Auto";
+                    const audioLabel = getAudioLabel({}, item.lang);
+                    allStreams.push({
+                      name: "MovieBox",
+                      title: `${mediaTitle}${season > 0 ? ` S${season}E${episode}` : ""} - ${quality} (${audioLabel}) [Fallback]`,
+                      url: video.resourceLink,
+                      quality,
+                      headers: __spreadValues({}, playbackHeaders),
+                      provider: "moviebox"
+                    });
+                    console.log(`[VidBox][fallback-stream] subjectId=${item.id} quality=${quality} url=${video.resourceLink}`);
+                  }
+                }
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error(`[MovieBox Stream Fetch Error] ID: ${item.id}`, err.message);
+      }
+    }
+    const qualityRank = {
+      "2160p": 2160,
+      "4k": 2160,
+      "1440p": 1440,
+      "1080p": 1080,
+      "720p": 720,
+      "480p": 480,
+      "360p": 360,
+      "240p": 240,
+      "auto": 1
+    };
+    allStreams.sort((a, b) => {
+      var _a, _b;
+      const qa = qualityRank[(_a = a.quality) == null ? void 0 : _a.toLowerCase()] || 0;
+      const qb = qualityRank[(_b = b.quality) == null ? void 0 : _b.toLowerCase()] || 0;
+      return qb - qa;
+    });
+    console.log(`[VidBox][stream-links-finish] subjectId=${subjectId} streams=${allStreams.length}`);
+    return allStreams;
+  });
+}
+function fetchSubtitles(subjectId, streamId, langLabel) {
+  return __async(this, null, function* () {
+    const subtitles = [];
+    try {
+      const streamCapUrl = `${API_BASE}/wefeed-mobile-bff/subject-api/get-stream-captions?subjectId=${subjectId}&streamId=${streamId}`;
+      console.log(`[VidBox][subtitles] primary url=${streamCapUrl}`);
+      const capRes = yield movieBoxRequest("GET", streamCapUrl, null);
+      if (capRes && capRes.data && capRes.data.data && Array.isArray(capRes.data.data.extCaptions)) {
+        capRes.data.data.extCaptions.forEach((cap) => {
+          if (cap.url) {
+            subtitles.push({
+              url: cap.url,
+              language: cap.language || cap.lanName || cap.lan || "en",
+              name: `${cap.lanName || cap.language || "Subtitle"} (${langLabel})`,
+              headers: { "Referer": API_BASE }
+            });
+          }
+        });
+      }
+    } catch (e) {
+    }
+    try {
+      const extCapUrl = `${API_BASE}/wefeed-mobile-bff/subject-api/get-ext-captions?subjectId=${subjectId}&resourceId=${streamId}&episode=0`;
+      console.log(`[VidBox][subtitles] external url=${extCapUrl}`);
+      const extRes = yield movieBoxRequest("GET", extCapUrl, null);
+      if (extRes && extRes.data && extRes.data.data && Array.isArray(extRes.data.data.extCaptions)) {
+        extRes.data.data.extCaptions.forEach((cap) => {
+          if (cap.url) {
+            subtitles.push({
+              url: cap.url,
+              language: cap.lan || cap.lanName || cap.language || "en",
+              name: `${cap.lanName || cap.lan || "Subtitle"} (${langLabel})`,
+              headers: { "Referer": API_BASE }
+            });
+          }
+        });
+      }
+    } catch (e) {
+    }
+    console.log(`[VidBox][subtitles-finish] subjectId=${subjectId} streamId=${streamId} count=${subtitles.length}`);
+    return subtitles;
+  });
+}
+module.exports = { getVidboxStreams };

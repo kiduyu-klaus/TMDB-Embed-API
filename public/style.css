@@ -288,6 +288,24 @@ input.invalid, textarea.invalid { border-color: var(--danger)!important; animati
 .adv-flag-item input:checked { border-color: var(--primary); }
 /* Provider Matrix */
 .provider-matrix { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+/* Provider Map panel.
+   NOTE: .hint is a flex column, so a paragraph that mixes inline text with
+   <strong>/<em> children breaks into one flex item per text node and each
+   item refuses to shrink - that overflowed the panel horizontally on narrow
+   screens. These two classes are plain blocks, so the text flows normally. */
+.pmap-intro { font-size:.75rem; line-height:1.7; letter-spacing:.4px; color:var(--text-dim); margin:0 0 1rem; max-width:100%; overflow-wrap:anywhere; }
+.pmap-intro strong { color:var(--text); }
+.pmap-summary { font-size:.7rem; letter-spacing:.5px; color:var(--text-dim); margin:0 0 .6rem; max-width:100%; overflow-wrap:anywhere; }
+.provider-map { display:flex; flex-direction:column; gap:6px; margin-top:10px; max-width:100%; }
+.pmap-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:var(--bg-alt); border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px 12px; box-shadow:var(--shadow); max-width:100%; min-width:0; }
+.pmap-name { min-width:130px; max-width:100%; overflow-wrap:anywhere; font-size:.75rem; font-weight:600; letter-spacing:.4px; }
+.pmap-tokens { display:flex; gap:12px; flex-wrap:wrap; min-width:0; }
+.pmap-check { display:inline-flex; align-items:center; gap:5px; font-size:.65rem; letter-spacing:.4px; text-transform:uppercase; color:var(--text-dim); cursor:pointer; }
+.pmap-check input { accent-color:var(--primary); cursor:pointer; }
+.pmap-check:has(input:checked) { color:var(--text); }
+.pmap-error { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--danger); border-radius:var(--radius-sm); color:var(--danger); font-size:.7rem; letter-spacing:.4px; }
+.pmap-retry { padding:6px 12px; font-size:.65rem; }
+@media (max-width:560px){ .pmap-name { min-width:100%; } .pmap-row { padding:8px 10px; gap:8px; } }
 .pm-item { background: var(--bg-alt); border:1px solid var(--border); border-radius: var(--radius-sm); padding:6px 10px; display:flex; align-items:center; gap:8px; font-size:.65rem; letter-spacing:.5px; text-transform:uppercase; box-shadow: var(--shadow); }
 .pm-item[data-enabled='false'] { opacity:.45; filter:saturate(.5); }
 .pm-item .pm-enable, .pm-item .pm-default, .pm-item .pm-test { background: var(--bg-accent); border:1px solid var(--border); padding:4px 8px; font-size:.7rem; cursor:pointer; border-radius: var(--radius-sm); line-height:1; display:flex; align-items:center; justify-content:center; }

@@ -1,0 +1,304 @@
+{
+  "provider": "moviesjoy",
+  "request": {
+    "tmdbId": "108978",
+    "type": "tv",
+    "season": 2,
+    "episode": 3
+  },
+  "durationMs": 36409,
+  "providerRegistered": true,
+  "streamCount": 2,
+  "streams": [
+    {
+      "name": "MoviesJoy VidUp",
+      "title": "MoviesJoy - VidUp",
+      "url": "https://vidup.to/tv/108978/2/3",
+      "quality": "Auto",
+      "format": "mp4",
+      "mimeType": "video/mp4",
+      "headerNames": [
+        "User-Agent",
+        "Accept",
+        "Accept-Language",
+        "Referer"
+      ],
+      "hasReferer": true,
+      "subtitleCount": 0
+    },
+    {
+      "name": "MoviesJoy VidUp",
+      "title": "MoviesJoy - VidUp",
+      "url": "https://vidup.to/tv/108978/2/3",
+      "quality": "Auto",
+      "format": "mp4",
+      "mimeType": "video/mp4",
+      "headerNames": [
+        "User-Agent",
+        "Accept",
+        "Accept-Language",
+        "Referer"
+      ],
+      "hasReferer": true,
+      "subtitleCount": 0
+    }
+  ],
+  "trace": [
+    {
+      "level": "log",
+      "message": "[registry] 4khdhub provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] allwish provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] anikage provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] anikoto provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] anime-dekho provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] animekai provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] animekhor provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] animeonsen provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] animesalt provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] anizone provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] anv provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] barbarian provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] bingebang provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] bower provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] byse provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] castletv provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] cinejoy provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] cinejoytv provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] cinesrc provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] cinestream provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] dahmermovies provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] desiflix provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] flixcloud provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] framextv provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] hdghartv provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] hdmovie2 provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] hianime provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] kickassanime provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] mapple provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] megaplay provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] meowtv provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] miner provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] moviebox provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] moviesdrive1 provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] movieshunt provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] moviesjoy provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] netmirror provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] onetouchtv provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] playimdb provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] reanime provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] showbox provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] streamflix provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] superstream provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] titan provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] uhdmovies provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] valkyrie provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vaplayer provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vegamovies provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vidbolt provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vidbox provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] videasy provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vidfast provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vidlink provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vidlove provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vidrock provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vidsrc provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] vixsrc provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] watchanimeworld provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] wcoflix provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] zxcstreams provider loaded"
+    },
+    {
+      "level": "log",
+      "message": "[registry] moviesjoy fetch duration 31417ms"
+    },
+    {
+      "level": "warn",
+      "message": "[subtitles] Wyzie lookup failed (HTTP 429)"
+    },
+    {
+      "level": "warn",
+      "message": "[subtitles] OpenSubtitles download failed (HTTP 403)"
+    },
+    {
+      "level": "warn",
+      "message": "[subtitles] OpenSubtitles found candidates but /download needs OPEN_SUBTITLES_TOKEN (a login token from opensubtitles.com). Skipping."
+    }
+  ]
+}
