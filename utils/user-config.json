@@ -46,7 +46,7 @@
     "dub_urdu_dub": true,
     "proxy_enabled": false
   },
-  "vidfastProxyEnabled": true,
+  "vidfastProxyEnabled": false,
   "vidyProxyEnabled": true,
   "bingebangProxyEnabled": false,
   "tmdbApiKeys": [
@@ -67,7 +67,7 @@
   "excludeCodecsRaw": "{\"excludeDV\":false,\"excludeHDR\":false}",
   "minQualitiesRaw": "all",
   "enableUhdmoviesProvider": false,
-  "enableVidlinkProvider": false,
+  "enableVidlinkProvider": true,
   "enableVideasyProvider": false,
   "enableLordflixProvider": false,
   "enableNotorrentProvider": false,
@@ -84,7 +84,7 @@
   "enableAnime-dekhoProvider": false,
   "animeProviderCheckTmdbId": "129",
   "enableVidboxProvider": true,
-  "enableSuperstreamProvider": false,
+  "enableSuperstreamProvider": true,
   "enableVidloveProvider": false,
   "providerCheckType": "series",
   "providerCheckSeriesTmdbId": "1622",
@@ -128,12 +128,12 @@
   "enableBingebangProvider": false,
   "enableMeowtvProvider": true,
   "enableMovieshuntProvider": false,
-  "enableValkyrieProvider": false,
+  "enableValkyrieProvider": true,
   "enableVidfastProvider": false,
-  "enableVidsrcProvider": false,
+  "enableVidsrcProvider": true,
   "enableVidyProvider": true,
-  "enableTitanProvider": false,
-  "enableMinerProvider": false,
+  "enableTitanProvider": true,
+  "enableMinerProvider": true,
   "enableKisskhProvider": true,
   "enableDuroProvider": false,
   "enableBarbarianProvider": true,
@@ -355,5 +355,6 @@
   },
   "enableMovieboxProvider": true,
   "enableMappleProvider": false,
-  "enableVidboltProvider": false
+  "enableVidboltProvider": false,
+  "enableVidlyProvider": false
 }

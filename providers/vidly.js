@@ -466,13 +466,15 @@ function resolveFlightString(html, reference) {
  */
 function extractProps(html) {
   const sealedMatch = html.match(/\\?"sealed\\?":\\?"(\$[0-9a-z]+|v1\.[^"\\]+)/i);
-  const sealed = sealedMatch ? resolveFlightString(html, sealedMatch[1]) : null;
+  // The page now ships `sealed: null` and the client bootstraps the payload
+  // via GET /api/sources?provider=&t=<token>. Keep the page prop as a fallback.
+  const sealed = sealedMatch && sealedMatch[1] !== "null"
+    ? resolveFlightString(html, sealedMatch[1])
+    : null;
   const token = html.match(/\\?"token\\?":\\?"([^"\\]+)/);
   const media = html.match(/\\?"media\\?":\\?{(\\?"kind\\?":\\?"[^"\\]+)/);
   const title = html.match(/\\?"title\\?":\\?"((?:[^"\\]|\\.)*?)\\?"/);
   const year = html.match(/\\?"year\\?":\\?"([^"\\]*)/);
-
-  if (!sealed) throw new Error("could not find the 'sealed' payload in the page");
 
   return {
     sealed,
@@ -485,6 +487,7 @@ function extractProps(html) {
 
 /**
  * Fetch the embed page and decode its sealed prop.
+ * Falls back to the bootstrap /api/sources request when the page omits it.
  * @param {object} target
  */
 async function fetchPage(target) {
@@ -492,7 +495,13 @@ async function fetchPage(target) {
     headers: { accept: "text/html,application/xhtml+xml,*/*", referer: ORIGIN + "/" },
   });
   const props = extractProps(html);
-  return { html, props, sealed: unseal(props.sealed) };
+  if (props.sealed) return { html, props, sealed: unseal(props.sealed) };
+
+  if (!props.token) {
+    throw new Error("could not find the 'sealed' payload or session token in the page");
+  }
+  const sealed = await fetchSources(target, props.token, "");
+  return { html, props, sealed };
 }
 
 /* ==================================================================== *

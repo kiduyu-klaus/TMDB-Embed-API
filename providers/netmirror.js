@@ -512,9 +512,10 @@ function fetchMobileContent(platformKey, platform, title, mediaType, season, epi
             playbackHeaders.Cookie = "hd=on";
           const q = normQuality(quality);
           const ext = extOf(streamUrl, "m3u8");
+          const displayTitle = [title, year].filter(Boolean).join(" ");
           streams.push({
             name: houseName(title, year, "NetMirror", q),
-            title: houseTitle([q ? `📺 ${q}` : null, ext ? `🎞️ ${ext}` : null]),
+            title: houseTitle([q ? `📺 ${q}` : null, ext ? `🎞️ ${displayTitle ? `${displayTitle} ` : ""}${ext}` : null]),
             url: streamUrl,
             quality: q || undefined,
             headers: playbackHeaders
