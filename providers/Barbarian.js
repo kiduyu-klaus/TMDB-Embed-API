@@ -4,35 +4,35 @@
 
   'use strict';
 
-  var diagnostics = require('../utils/providerTrace').createProviderTrace('super_barbarian');
+  const diagnostics = require('../utils/providerTrace').createProviderTrace('super_barbarian');
 
-  var { config } = require('../utils/config');
-  var proxy = require('../utils/providerProxy').createProviderProxy({
+  const { config } = require('../utils/config');
+  const proxy = require('../utils/providerProxy').createProviderProxy({
     provider: 'Barbarian',
     config: config,
     settingKey: 'barbarianProxyEnabled',
     tracedFetch: diagnostics.fetch,
     bypassOrigins: ['https://api.themoviedb.org']
   });
-  var fetch = proxy.fetch;
+  const fetch = proxy.fetch;
 
-  var API = 'https://api.framextv.tech';
+  const API = 'https://api.framextv.fun';
 
-  var PROVIDER = "super_barbarian";
+  const PROVIDER = "super_barbarian";
 
-  var LABEL = "Super Barbarian XVI";
+  const LABEL = "Super Barbarian XVI";
 
 
 
   function fetchWithin(url, options, milliseconds) {
 
-    var work = Promise.resolve().then(function () { return fetch(url, options); });
+    const work = Promise.resolve().then(function () { return fetch(url, options); });
 
     if (typeof setTimeout !== 'function' || typeof clearTimeout !== 'function') return work;
 
     return new Promise(function (resolve, reject) {
 
-      var timer = setTimeout(function () { reject(new Error('Request timeout')); }, milliseconds);
+      const timer = setTimeout(function () { reject(new Error('Request timeout')); }, milliseconds);
 
       work.then(function (value) { clearTimeout(timer); resolve(value); }, function (error) { clearTimeout(timer); reject(error); });
 
@@ -56,7 +56,7 @@
 
   function headers(value) {
 
-    var result = {};
+    const result = {};
 
     if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
 
@@ -74,13 +74,13 @@
 
   function subtitles(value) {
 
-    var seen = {};
+    const seen = {};
 
     return (Array.isArray(value) ? value : []).map(function (item) {
 
       if (!item || typeof item !== 'object') return null;
 
-      var url = httpUrl(item.url);
+      const url = httpUrl(item.url);
 
       if (!url || seen[url]) return null;
 
@@ -110,13 +110,13 @@
 
     if (!payload || payload.success === false || !Array.isArray(payload.sources)) return [];
 
-    var seen = {};
+    const seen = {};
 
     return payload.sources.map(function (source) {
 
       if (!source || typeof source !== 'object') return null;
 
-      var url = httpUrl(source.url);
+      const url = httpUrl(source.url);
 
       // A web player cannot be played as a media stream by Nuvio.
 
@@ -124,27 +124,27 @@
 
       seen[url] = true;
 
-      var server = source.server || payload.provider || 'Auto';
+      const server = source.server || payload.provider || 'Auto';
 
-      var quality = typeof source.quality === 'string' && source.quality.trim()
+      let quality = typeof source.quality === 'string' && source.quality.trim()
 
         ? source.quality : 'Auto';
 
       // Some API fields are server tags (dcloud/tcloud), not resolutions.
 
-      var sourceTag = /(?:\d+p|\b4k\b|\bauto\b)/i.test(quality) ? '' : quality;
+      const sourceTag = /(?:\d+p|\b4k\b|\bauto\b)/i.test(quality) ? '' : quality;
 
       if (sourceTag) quality = 'Unknown';
 
-      var audio = (Array.isArray(source.audioTracks) ? source.audioTracks : []).map(function (track) {
+      const audio = (Array.isArray(source.audioTracks) ? source.audioTracks : []).map(function (track) {
 
         return track && (track.label || track.language);
 
       }).filter(Boolean).join(', ');
 
-      var requestHeaders = headers(payload.headers);
+      const requestHeaders = headers(payload.headers);
 
-      var sourceHeaders = headers(source.headers);
+      const sourceHeaders = headers(source.headers);
 
       Object.keys(sourceHeaders).forEach(function (key) { requestHeaders[key] = sourceHeaders[key]; });
 
@@ -192,9 +192,9 @@
 
       if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return '';
 
-      var parent = String(base || API + '/').split('#')[0];
+      let parent = String(base || API + '/').split('#')[0];
 
-      var origin = parent.match(/^https?:\/\/[^/?#]+/i);
+      const origin = parent.match(/^https?:\/\/[^/?#]+/i);
 
       if (!origin) return '';
 
@@ -216,11 +216,11 @@
 
     }
 
-    var parts = value.match(/^(https?:\/\/[^/?#]+)([^?#]*)([\s\S]*)$/i);
+    const parts = value.match(/^(https?:\/\/[^/?#]+)([^?#]*)([\s\S]*)$/i);
 
     if (!parts) return '';
 
-    var path = parts[2] || '/', resolved = [];
+    const path = parts[2] || '/', resolved = [];
 
     path.split('/').forEach(function (segment) {
 
@@ -230,9 +230,9 @@
 
     });
 
-    var tail = /\/(?:\.|\.\.)$/.test(path) ? '/' : '';
+    const tail = /\/(?:\.|\.\.)$/.test(path) ? '/' : '';
 
-    var finalPath = resolved.join('/') || '/';
+    let finalPath = resolved.join('/') || '/';
 
     if (tail && finalPath.charAt(finalPath.length - 1) !== '/') finalPath += tail;
 
@@ -240,7 +240,7 @@
 
     try {
 
-      var url = new URL(value);
+      const url = new URL(value);
 
       return /^https?:$/.test(url.protocol) ? url.href : '';
 
@@ -252,11 +252,11 @@
 
   function attributes(line) {
 
-    var result = {};
+    const result = {};
 
-    var regex = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g;
+    const regex = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g;
 
-    var match;
+    let match;
 
     while ((match = regex.exec(line))) result[match[1]] = match[2].replace(/^"|"$/g, '');
 
@@ -268,17 +268,17 @@
 
   function qualityLabel(attrs) {
 
-    var resolution = String(attrs.RESOLUTION || '').match(/^(\d+)x(\d+)$/);
+    const resolution = String(attrs.RESOLUTION || '').match(/^(\d+)x(\d+)$/);
 
     if (!resolution) return '';
 
-    var width = Number(resolution[1]);
+    const width = Number(resolution[1]);
 
-    var height = Number(resolution[2]);
+    const height = Number(resolution[2]);
 
     // Cinematic streams are cropped: 1920x800 is still the 1080p tier.
 
-    var tier = width >= 3840 ? 2160 : width >= 2560 ? 1440 : width >= 1920 ? 1080
+    const tier = width >= 3840 ? 2160 : width >= 2560 ? 1440 : width >= 1920 ? 1080
 
       : width >= 1280 ? 720 : width >= 854 ? 480 : width >= 640 ? 360 : height;
 
@@ -294,13 +294,13 @@
 
     if (!/^\s*#EXTM3U/.test(text)) return null;
 
-    var lines = text.split(/\r?\n/);
+    const lines = text.split(/\r?\n/);
 
-    var variants = [];
+    const variants = [];
 
-    var audioGroups = {}, subtitleGroups = {};
+    const audioGroups = {}, subtitleGroups = {};
 
-    var pending = null;
+    let pending = null;
 
     lines.forEach(function (line) {
 
@@ -308,7 +308,7 @@
 
       if (line.indexOf('#EXT-X-MEDIA:') === 0) {
 
-        var media = attributes(line);
+        const media = attributes(line);
 
         if (media.TYPE === 'AUDIO' && media.URI) audioGroups[media['GROUP-ID']] = true;
 
@@ -320,7 +320,7 @@
 
       else if (pending && line && line.charAt(0) !== '#') {
 
-        var url = resolveUrl(line, base);
+        const url = resolveUrl(line, base);
 
         if (url) variants.push({ url: url, quality: qualityLabel(pending),
 
@@ -354,9 +354,9 @@
 
   function expandQualities(stream) {
 
-    var original = copyStream(stream, stream.url, stream.quality, 'API source');
+    const original = copyStream(stream, stream.url, stream.quality, 'API source');
 
-    var isHls = stream._type === 'hls' || /\.m3u8(?:[?#]|$)/i.test(stream.url);
+    const isHls = stream._type === 'hls' || /\.m3u8(?:[?#]|$)/i.test(stream.url);
 
     if (!isHls) {
 
@@ -390,19 +390,19 @@
 
       });
 
-      if (!response.ok) { var error = new Error('Playlist HTTP ' + response.status); error.status = response.status; throw error; }
+      if (!response.ok) { const error = new Error('Playlist HTTP ' + response.status); error.status = response.status; throw error; }
 
       return response.text().then(function (text) { return { text: text, base: response.url || stream.url }; });
 
     }).then(function (response) {
 
-      var master = parseMaster(response.text, response.base);
+      const master = parseMaster(response.text, response.base);
 
       // Drop confirmed HTML error pages. Retain API URLs when a probe fails.
 
       if (!master) {
 
-        var isErrorPage = /^\s*(?:<!doctype|<html|[\[{])/i.test(response.text);
+        const isErrorPage = /^\s*(?:<!doctype|<html|[\[{])/i.test(response.text);
 
         diagnostics.log('playlist.invalid', {
 
@@ -426,7 +426,7 @@
 
       }
 
-      var qualities = [];
+      const qualities = [];
 
       master.variants.forEach(function (variant) {
 
@@ -442,11 +442,11 @@
 
       });
 
-      var auto = copyStream(stream, stream.url, 'Auto', qualities.length ? qualities.join(' / ') : 'Adaptive');
+      const auto = copyStream(stream, stream.url, 'Auto', qualities.length ? qualities.join(' / ') : 'Adaptive');
 
-      var seen = {};
+      const seen = {};
 
-      var output = [auto];
+      const output = [auto];
 
       master.variants.sort(function (a, b) { return b.bandwidth - a.bandwidth; }).forEach(function (variant) {
 
@@ -458,7 +458,7 @@
 
         seen[variant.url] = true;
 
-        var quality = variant.quality || (variant.bandwidth ?
+        const quality = variant.quality || (variant.bandwidth ?
 
           (variant.bandwidth / 1000000).toFixed(1) + ' Mbps' : 'Unknown');
 
@@ -498,11 +498,11 @@
 
   function getStreams(tmdbId, mediaType, season, episode) {
 
-    var type = String(mediaType || '').toLowerCase();
+    let type = String(mediaType || '').toLowerCase();
 
     if (type === 'series') type = 'tv';
 
-    var id = String(tmdbId == null ? '' : tmdbId).replace(/^tmdb[:/]/i, '').trim();
+    const id = String(tmdbId == null ? '' : tmdbId).replace(/^tmdb[:/]/i, '').trim();
 
     diagnostics.log('lookup.start', {
 
@@ -532,13 +532,13 @@
 
     }
 
-    var url = API + '/api/stream?type=' + type + '&id=' + encodeURIComponent(id);
+    let url = API + '/api/stream?type=' + type + '&id=' + encodeURIComponent(id);
 
     if (type === 'tv') {
 
-      var s = String(season == null ? '' : season);
+      const s = String(season == null ? '' : season);
 
-      var e = String(episode == null ? '' : episode);
+      const e = String(episode == null ? '' : episode);
 
       // Season 0 is valid for specials. Never silently request episode 1.
 
@@ -596,7 +596,7 @@
 
       });
 
-      var streams = normalize(payload);
+      const streams = normalize(payload);
 
       diagnostics.log('sources.normalized', { sources: streams.length });
 
@@ -610,9 +610,9 @@
 
       return Promise.all(streams.map(expandQualities)).then(function (groups) {
 
-        var result = [];
+        const result = [];
 
-        var seen = {};
+        const seen = {};
 
         groups.forEach(function (group) { group.forEach(function (stream) {
 
@@ -649,7 +649,7 @@
 
     getStreams: function () {
 
-      var args = Array.prototype.slice.call(arguments);
+      const args = Array.prototype.slice.call(arguments);
 
       return diagnostics.run(function () {
 

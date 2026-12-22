@@ -22,7 +22,7 @@
   });
 
   var fetch = proxy.fetch;
-  var API = 'https://api.framextv.tech';
+  var API = 'https://api.framextv.fun';
   var PROVIDER = "miner";
   var LABEL = "Miner";
   var MOVY = 'https://api.wecollege.net';

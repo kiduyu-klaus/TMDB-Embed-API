@@ -11,7 +11,7 @@
     bypassOrigins: ['https://api.themoviedb.org']
   });
   const fetch = proxy.fetch;
-  const API = 'https://api.framextv.tech';
+  const API = 'https://api.framextv.fun';
   const PROVIDER = "bowler";
   const LABEL = "Bowler";
 
