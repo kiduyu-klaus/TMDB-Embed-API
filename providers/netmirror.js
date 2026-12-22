@@ -1,306 +1,571 @@
 const { fetch } = require('../utils/providerFetch');
-
-function getNetmirrorStreams(tmdbId, mediaType, season, episode) {
-    var BASE_URL = "https://tv.imgcdn.kim/newtv/";
-    var TMDB_API = "https://api.themoviedb.org/3";
-    var TMDB_KEY = process.env.TMDB_API_KEY || "307b7b8ef035c6aa336900aef4e203bd";
-    var IS_TV = typeof setTimeout === "undefined" && typeof TextEncoder === "undefined" && typeof crypto === "undefined";
-    var A_UA = "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0 /OS.GatuNewTV v1.0";
-    var S_UA = "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0";
-    var REFERER = "https://net52.cc";
-    var PLTFRMS = [
-        { ott: "nf", label: "Netflix" },
-        { ott: "pv", label: "Prime Video" },
-        { ott: "hs", label: "Disney+ Hotstar" }
-    ];
-
-    mediaType = String(mediaType || "").toLowerCase().trim();
-    if (mediaType === "series" || mediaType === "show" || mediaType === "other") mediaType = "tv";
-
-    console.log(`[NetMirror] Fetching streams for TMDB ID: ${tmdbId}, Type: ${mediaType}` + (mediaType === "tv" ? `, Season: ${season}, Episode: ${episode}` : ""));
-
-    function runAll(list, fn) {
-        if (!IS_TV) {
-            return Promise.all(list.map(function (item) {
-                return Promise.resolve().then(function () { return fn(item); }).then(null, function () { return null; });
-            }));
-        }
-        var results = [];
-        return list.reduce(function (chain, item) {
-            return chain
-                .then(function () { return fn(item); })
-                .then(function (r) { results.push(r); }, function () { results.push(null); });
-        }, Promise.resolve()).then(function () { return results; });
+/**
+ * netmirror - Built from src/netmirror/
+ * Generated: 2026-09-26T18:41:31.637Z
+ */
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var sym of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, sym))
+        __defNormalProp(a, sym, b[sym]);
     }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+var __async = (__this, __arguments, generator) => {
+  return new Promise((resolve, reject) => {
+    var fulfilled = (value) => {
+      try {
+        step(generator.next(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var rejected = (value) => {
+      try {
+        step(generator.throw(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+    step((generator = generator.apply(__this, __arguments)).next());
+  });
+};
 
-    function toQueryString(params) {
-        return Object.keys(params).map(function (key) {
-            return encodeURIComponent(key) + "=" + encodeURIComponent(params[key]);
-        }).join("&");
+function __timeoutSignal(ms){try{if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout)return AbortSignal.timeout(ms);}catch(_){/* AbortSignal.timeout unavailable */}return undefined;}
+// src/netmirror/constants.js
+var TMDB_API_KEY = "1865f43a0549ca50d341dd9ab8b29f49";
+var PLATFORM_MAP = {
+  netflix: {
+    ott: "nf",
+    search: "/mobile/search.php",
+    post: "/mobile/post.php",
+    episodes: "/mobile/episodes.php",
+    playlist: "/mobile/playlist.php",
+    img: "poster/v",
+    epImg: "epimg/150"
+  },
+  primevideo: {
+    ott: "pv",
+    search: "/mobile/pv/search.php",
+    post: "/mobile/pv/post.php",
+    episodes: "/mobile/pv/episodes.php",
+    playlist: "/mobile/pv/playlist.php",
+    img: "pv/v",
+    epImg: "pvepimg"
+  },
+  hotstar: {
+    ott: "hs",
+    search: "/mobile/hs/search.php",
+    post: "/mobile/hs/post.php",
+    episodes: "/mobile/hs/episodes.php",
+    playlist: "/mobile/hs/playlist.php",
+    img: "hs/v",
+    epImg: "hsepimg"
+  },
+  disney: {
+    ott: "hs",
+    search: "/mobile/hs/search.php",
+    post: "/mobile/hs/post.php",
+    episodes: "/mobile/hs/episodes.php",
+    playlist: "/mobile/hs/playlist.php",
+    img: "hs/v",
+    epImg: "hsepimg"
+  }
+};
+var BASE_HEADERS = {
+  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+  "Accept-Language": "en-IN,en-US;q=0.9,en;q=0.8",
+  "Cache-Control": "max-age=0",
+  "Connection": "keep-alive",
+  "sec-ch-ua": '"Not(A:Brand";v="8", "Chromium";v="144", "Android WebView";v="144"',
+  "sec-ch-ua-mobile": "?0",
+  "sec-ch-ua-platform": '"Android"',
+  "Sec-Fetch-Dest": "document",
+  "Sec-Fetch-Mode": "navigate",
+  "Sec-Fetch-Site": "same-origin",
+  "Sec-Fetch-User": "?1",
+  "Upgrade-Insecure-Requests": "1",
+  "User-Agent": "Mozilla/5.0 (Linux; Android 13; Pixel 5 Build/TQ3A.230901.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/144.0.7559.132 Safari/537.36 /OS.Gatu v3.0",
+  "X-Requested-With": "XMLHttpRequest"
+};
+
+// src/netmirror/utils.js
+var COOKIE_TTL = 54e6;
+var VERIFY_ATTEMPTS = 9;
+var VERIFY_DELAY = 5e3;
+var APP_USER_AGENT = "Mozilla/5.0 (Linux; Android 12; RMX2117 Build/SP1A.210812.016; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/147.0.7727.55 Mobile Safari/537.36 /OS.Gatu v3.0";
+var cookieValue = "";
+var cookieTimestamp = 0;
+var cookieFailTimestamp = 0;
+var COOKIE_FAIL_TTL = 6e5;
+var cookieJar = [];
+var delayModeLogged = false;
+function setCookieValues(headers) {
+  var _a, _b;
+  if (!headers)
+    return [];
+  if (typeof headers.getSetCookie === "function") {
+    try {
+      return headers.getSetCookie();
+    } catch (e) { /* ignored */ }
+  }
+  const raw = ((_a = headers.get) == null ? void 0 : _a.call(headers, "set-cookie")) || ((_b = headers.get) == null ? void 0 : _b.call(headers, "Set-Cookie")) || "";
+  return raw.split(/,(?=\s*[^;,\s]+=)/g).map((value) => value.trim()).filter(Boolean);
+}
+function rememberResponseCookies(headers, responseUrl) {
+  const host = new URL(responseUrl).hostname.toLowerCase();
+  for (const raw of setCookieValues(headers)) {
+    const pair = raw.split(";", 1)[0];
+    const equals = pair.indexOf("=");
+    if (equals <= 0)
+      continue;
+    const name = pair.slice(0, equals).trim();
+    const value = pair.slice(equals + 1).trim();
+    const domainMatch = raw.match(/(?:^|;)\s*domain=([^;]+)/i);
+    const domain = (domainMatch ? domainMatch[1] : host).trim().replace(/^\./, "").toLowerCase();
+    const index = cookieJar.findIndex((cookie2) => cookie2.name === name && cookie2.domain === domain);
+    if (/max-age\s*=\s*0/i.test(raw) || !value) {
+      if (index >= 0)
+        cookieJar.splice(index, 1);
+      continue;
     }
-
-    function request(route, ott, params, extraHeaders) {
-        var headers = {
-            "x-requested-with": "NetmirrorNewTV v1.0",
-            "User-Agent": A_UA,
-            "Accept": "application/json"
-        };
-        if (ott) headers.ott = ott;
-        if (extraHeaders) {
-            Object.keys(extraHeaders).forEach(function (key) {
-                headers[key] = extraHeaders[key];
-            });
-        }
-        var query = params ? "?" + toQueryString(params) : "";
-        return fetch(BASE_URL + route + query, { headers: headers }).then(function (response) {
-            if (!response.ok) return null;
-            return response.json();
-        }).then(null, function (error) {
-            console.log(`[NetMirror] ${route} failed: ${error && error.message ? error.message : error}`);
-            return null;
-        });
+    const cookie = { name, value, domain };
+    if (index >= 0)
+      cookieJar[index] = cookie;
+    else
+      cookieJar.push(cookie);
+  }
+}
+function cookieHeaderFor(url) {
+  const host = new URL(url).hostname.toLowerCase();
+  return cookieJar.filter((cookie) => host === cookie.domain || host.endsWith(`.${cookie.domain}`)).map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+}
+function request(_0) {
+  return __async(this, arguments, function* (url, options = {}) {
+    const headers = __spreadValues({}, options.headers || {});
+    const cookieHeader = cookieHeaderFor(url);
+    if (cookieHeader)
+      headers.Cookie = cookieHeader;
+    const response = yield fetch(url, __spreadProps(__spreadValues({}, options), { headers, signal: __timeoutSignal(2e4) }));
+    rememberResponseCookies(response.headers, response.url || url);
+    return response;
+  });
+}
+function getCookie(name) {
+  var _a;
+  return ((_a = cookieJar.find((cookie) => cookie.name === name)) == null ? void 0 : _a.value) || "";
+}
+function logDelayMode(mode) {
+  if (delayModeLogged)
+    return;
+  delayModeLogged = true;
+  console.log(`[NetMirror] Delay implementation: ${mode}`);
+}
+function delay(ms) {
+  if (typeof setTimeout === "function") {
+    logDelayMode("setTimeout (runtime timer)");
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+  return Promise.resolve().then(() => {
+    if (typeof SharedArrayBuffer === "function" && typeof Atomics !== "undefined" && typeof Atomics.wait === "function") {
+      try {
+        logDelayMode("Atomics.wait fallback");
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+        return;
+      } catch (e) { /* ignored */ }
     }
-
-    function base64Decode(input) {
-        var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        var data = String(input).replace(/[\t\n\f\r ]/g, "");
-        if (data.length % 4 === 0) data = data.replace(/==?$/, "");
-        if (data.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(data)) throw new Error("Invalid base64");
-        var out = "";
-        var buffer = 0;
-        var bits = 0;
-        for (var i = 0; i < data.length; i++) {
-            buffer = (buffer << 6) | alphabet.indexOf(data.charAt(i));
-            bits += 6;
-            if (bits === 24) {
-                out += String.fromCharCode((buffer >> 16) & 255, (buffer >> 8) & 255, buffer & 255);
-                buffer = 0;
-                bits = 0;
-            }
-        }
-        if (bits === 12) out += String.fromCharCode((buffer >> 4) & 255);
-        if (bits === 18) out += String.fromCharCode((buffer >> 10) & 255, (buffer >> 2) & 255);
-        return out;
-    }
-
-    function getUserToken() {
-        return request("otp.php", null, null, { otp: base64Decode("MTExMTEx") }).then(function (data) {
-            if (data && data.status === "ok" && data.usertoken) return String(data.usertoken);
-            console.log("[NetMirror] Failed to get user token");
-            return "";
-        });
-    }
-
-    function hasValidStreamToken(link) {
-        var match = /[?&]in=([^&#]*)/.exec(String(link || ""));
-        if (!match || !match[1]) return false;
-        return match[1].toLowerCase().indexOf("unknown") !== 0;
-    }
-
-    function normalizeTitle(value) {
-        return String(value || "")
-            .toLowerCase()
-            .replace(/&/g, " and ")
-            .replace(/[^a-z0-9]+/g, " ")
-            .replace(/^\s+|\s+$/g, "");
-    }
-
-    function fetchTmdbInfo(id, type) {
-        var isMovie = type === "movie";
-        return fetch(TMDB_API + "/" + (isMovie ? "movie" : "tv") + "/" + id + "?api_key=" + encodeURIComponent(TMDB_KEY)).then(function (response) {
-            if (!response.ok) return null;
-            return response.json().then(function (data) {
-                var title = isMovie ? data.title : data.name;
-                var originalTitle = isMovie ? data.original_title : data.original_name;
-                var titles = [];
-                if (title) titles.push(title);
-                if (originalTitle && originalTitle !== title) titles.push(originalTitle);
-                return {
-                    titles: titles,
-                    year: parseInt(String(data.release_date || data.first_air_date || "").slice(0, 4), 10) || null
-                };
-            });
-        }).then(null, function () {
-            return null;
-        });
-    }
-
-    function isYearMatch(post, expectedYear) {
-        if (!expectedYear) return true;
-        var postYear = parseInt(String(post.year || ""), 10);
-        if (!postYear) return true;
-        return Math.abs(postYear - expectedYear) <= 1;
-    }
-
-    function scoreTitleMatch(candidateTitle, expectedTitle) {
-        if (candidateTitle === expectedTitle) return 2;
-        if (candidateTitle.indexOf(expectedTitle) === 0 || expectedTitle.indexOf(candidateTitle) === 0) return 1;
-        return 0;
-    }
-
-    function findTitle(ott, info, type) {
-        var expectedType = type === "movie" ? "m" : "t";
-        var seenIds = [];
-        var candidates = [];
-
-        function searchStep(i) {
-            if (i >= info.titles.length) return Promise.resolve();
-            var title = info.titles[i];
-            return request("search.php", ott, { s: title }).then(function (data) {
-                if (!data && i === 0) return;
-                var results = data && Array.isArray(data.searchResult) ? data.searchResult : [];
-                var expectedTitle = normalizeTitle(title);
-                for (var j = 0; j < results.length; j++) {
-                    var result = results[j];
-                    if (!result || !result.id || seenIds.indexOf(result.id) !== -1) continue;
-                    seenIds.push(result.id);
-                    var score = scoreTitleMatch(normalizeTitle(result.t), expectedTitle);
-                    if (score > 0) candidates.push({ id: String(result.id), score: score, index: candidates.length });
-                }
-                if (candidates.some(function (candidate) { return candidate.score === 2; })) return;
-                return searchStep(i + 1);
-            });
-        }
-
-        function postStep(list, i) {
-            if (i >= list.length) return Promise.resolve(null);
-            return request("post.php", ott, { id: list[i].id }).then(function (post) {
-                if (!post && i === 0) return null;
-                if (!post || post.type !== expectedType) return postStep(list, i + 1);
-                if (!isYearMatch(post, info.year)) return postStep(list, i + 1);
-                return { id: String(post.main_id || list[i].id), post: post };
-            });
-        }
-
-        return searchStep(0).then(function () {
-            candidates.sort(function (a, b) {
-                return (b.score - a.score) || (a.index - b.index);
-            });
-            return postStep(candidates.slice(0, 3), 0);
-        });
-    }
-
-    function parseSeasonNumber(label, index) {
-        var match = /(\d+)/.exec(String(label || "").replace(/\(\s*\d+\s*EP\s*\)/i, ""));
-        return match ? parseInt(match[1], 10) : index + 1;
-    }
-
-    function findEpisodeId(ott, post, seasonNumber, episodeNumber) {
-        var seasons = Array.isArray(post.season) ? post.season : [];
-        var targetSeason = null;
-        for (var i = 0; i < seasons.length; i++) {
-            if (parseSeasonNumber(seasons[i].s, i) === Number(seasonNumber)) {
-                targetSeason = seasons[i];
-                break;
-            }
-        }
-        if (!targetSeason || !targetSeason.id) return Promise.resolve(null);
-
-        function pageStep(page) {
-            if (page > 12) return Promise.resolve(null);
-            return request("episodes.php", ott, { id: targetSeason.id, page: String(page) }).then(function (data) {
-                if (!data) return null;
-                var episodes = Array.isArray(data.episodes) ? data.episodes : [];
-                for (var j = 0; j < episodes.length; j++) {
-                    var item = episodes[j];
-                    if (item && item.id && parseInt(String(item.ep), 10) === Number(episodeNumber)) return String(item.id);
-                }
-                if (!(Number(data.nextPageShow) === 1 && Number(data.nextPage) > page)) return null;
-                return pageStep(page + 1);
-            });
-        }
-
-        return pageStep(1);
-    }
-
-    function getCatalogStreams(catalog, info, token, query) {
-        var isMovie = query.mediaType === "movie";
-        return findTitle(catalog.ott, info, query.mediaType).then(function (found) {
-            if (!found) {
-                console.log(`[NetMirror] ${catalog.label}: title not found`);
-                return [];
-            }
-            var contentIdPromise = isMovie ? Promise.resolve(found.id) : findEpisodeId(catalog.ott, found.post, query.season, query.episode);
-            return contentIdPromise.then(function (contentId) {
-                if (!contentId) {
-                    console.log(`[NetMirror] ${catalog.label}: episode S${query.season}E${query.episode} not found`);
-                    return [];
-                }
-                return request("player.php", catalog.ott, { id: contentId }, { usertoken: token }).then(function (player) {
-                    if (!player || player.status === "otp" || !hasValidStreamToken(player.video_link)) {
-                        console.log(`[NetMirror] ${catalog.label}: no valid stream link` + (player && player.status ? ` (status: ${player.status})` : ""));
-                        return [];
-                    }
-
-                    var masterUrl = String(player.video_link);
-                    var streamHeaders = {
-                        "Referer": String(player.referer || REFERER),
-                        "User-Agent": S_UA
-                    };
-
-                    var label = "NetMirror \u2022 " + catalog.label;
-                    console.log(`[NetMirror] ${catalog.label}: stream found`);
-                    return [{
-                        name: label,
-                        title: label,
-                        url: masterUrl,
-                        quality: "Auto",
-                        type: "hls",
-                        headers: streamHeaders
-                    }];
-                });
-            });
-        });
-    }
-
-    function buildQuery() {
-        if (!/^\d+$/.test(String(tmdbId))) return null;
-        if (mediaType !== "movie" && mediaType !== "tv") return null;
-        if (mediaType === "tv" && (season == null || episode == null)) return null;
-        return { tmdbId: String(tmdbId), mediaType: mediaType, season: season, episode: episode };
-    }
-
-    var query = buildQuery();
-    if (!query) {
-        console.log(`[NetMirror] Invalid query for TMDB ID: ${tmdbId}, Type: ${mediaType}`);
-        return Promise.resolve([]);
-    }
-
-    return runAll(["token", "info"], function (kind) {
-        return kind === "token" ? getUserToken() : fetchTmdbInfo(query.tmdbId, query.mediaType);
-    }).then(function (pair) {
-        var token = pair[0];
-        var info = pair[1];
-        if (!token) {
-            console.log("[NetMirror] No user token available; returning no streams");
-            return [];
-        }
-        if (!info || !info.titles.length) {
-            console.log(`[NetMirror] No TMDB info resolved for ${query.tmdbId}`);
-            return [];
-        }
-        console.log(`[NetMirror] TMDB titles: ${info.titles.join(" / ")}` + (info.year ? ` (${info.year})` : ""));
-
-        return runAll(PLTFRMS, function (catalog) {
-            return getCatalogStreams(catalog, info, token, query);
-        }).then(function (results) {
-            var seenUrls = [];
-            var streams = [];
-            for (var i = 0; i < results.length; i++) {
-                var list = results[i] || [];
-                for (var j = 0; j < list.length; j++) {
-                    if (seenUrls.indexOf(list[j].url) !== -1) continue;
-                    seenUrls.push(list[j].url);
-                    streams.push(list[j]);
-                }
-            }
-            console.log(`[NetMirror] ${tmdbId} streams ready: ${streams.length}`);
-            return streams;
-        });
-    }).then(null, function (error) {
-        console.log(`[NetMirror] Error: ${error && error.message ? error.message : error}`);
-        return [];
+    logDelayMode("synchronous busy-wait fallback");
+    const deadline = Date.now() + ms;
+    while (Date.now() < deadline) { /* busy-wait */ }
+  });
+}
+function fastVerifyCookie(base) {
+  return __async(this, null, function* () {
+    var _a;
+    const uuid = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
+      var r = Math.random() * 16 | 0;
+      var v = c === "x" ? r : r & 3 | 8;
+      return v.toString(16);
     });
+    let curUrl = `${base}/verify.php`;
+    const headers = {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Origin": base,
+      "Referer": `${base}/verify2`,
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    };
+    const body = "g-recaptcha-response=" + encodeURIComponent(uuid);
+    for (let hop = 0; hop < 3; hop++) {
+      let response;
+      try {
+        response = yield fetch(curUrl, {
+          method: "POST",
+          headers,
+          body,
+          redirect: "manual",
+          signal: __timeoutSignal(1e4)
+        });
+      } catch (e) {
+        return "";
+      }
+      for (const raw of setCookieValues(response.headers)) {
+        const match = raw.match(/(?:^|\s)t_hash_t=([^;]+)/);
+        if (match) {
+          console.log("[NetMirror] Fast cookie verification succeeded.");
+          return match[1].trim();
+        }
+      }
+      const location = ((_a = response.headers.get("location")) == null ? void 0 : _a) || "";
+      if (location && /verify\.php/i.test(location) && response.status >= 300 && response.status < 400) {
+        try {
+          curUrl = new URL(location, curUrl).href;
+        } catch (e) {
+          break;
+        }
+        continue;
+      }
+      break;
+    }
+    return "";
+  });
+}
+function bypass(mainUrl) {
+  return __async(this, null, function* () {
+    var _a;
+    if (cookieValue && Date.now() - cookieTimestamp < COOKIE_TTL)
+      return cookieValue;
+    if (cookieFailTimestamp && Date.now() - cookieFailTimestamp < COOKIE_FAIL_TTL)
+      return "";
+    const base = String(mainUrl || "https://net89.cc").replace(/\/$/, "");
+    const homeUrl = `${base}/mobile/home?app=1`;
+    const appHeaders = {
+      "User-Agent": APP_USER_AGENT,
+      "X-Requested-With": "app.netmirror.netmirrornew"
+    };
+    try {
+      console.log("[NetMirror] Starting mobile cookie verification...");
+      cookieJar = [];
+      const fastCookie = yield fastVerifyCookie(base);
+      if (fastCookie) {
+        cookieValue = fastCookie;
+        cookieTimestamp = Date.now();
+        console.log("[NetMirror] Mobile cookie verified.");
+        return cookieValue;
+      }
+      const homeResponse = yield request(homeUrl, { headers: appHeaders });
+      const homeHtml = yield homeResponse.text();
+      if (!homeResponse.ok)
+        throw new Error(`Mobile home returned HTTP ${homeResponse.status}`);
+      const addhash = (_a = homeHtml.match(/data-addhash\s*=\s*["']([^"']+)["']/i)) == null ? void 0 : _a[1];
+      if (!addhash)
+        throw new Error("NetMirror mobile home did not provide data-addhash");
+      const userverUrl = `https://userver.net89.cc/?hee5=${encodeURIComponent(addhash)}&a=y&t=${Math.random()}`;
+      const userverResponse = yield request(userverUrl, { headers: appHeaders });
+      yield userverResponse.text();
+      const verifyUrl = `${base}/mobile/verify2.php`;
+      const verifyHeaders = {
+        "User-Agent": APP_USER_AGENT,
+        "X-Requested-With": "XMLHttpRequest",
+        "Content-Type": "application/x-www-form-urlencoded"
+      };
+      for (let attempt = 1; attempt <= VERIFY_ATTEMPTS; attempt++) {
+        yield delay(VERIFY_DELAY);
+        const response = yield request(verifyUrl, {
+          method: "POST",
+          headers: verifyHeaders,
+          body: `verify=${encodeURIComponent(addhash)}`
+        });
+        const text = yield response.text();
+        let allDone = text.includes('"statusup":"All Done"');
+        if (!allDone) {
+          try {
+            allDone = JSON.parse(text).statusup === "All Done";
+          } catch (e) { /* ignored */ }
+        }
+        if (!allDone) {
+          console.log(`[NetMirror] Cookie verification pending (attempt ${attempt}/${VERIFY_ATTEMPTS}).`);
+          continue;
+        }
+        const verifiedCookie = getCookie("t_hash_t");
+        if (!verifiedCookie)
+          throw new Error("Verification completed without a t_hash_t cookie");
+        cookieValue = verifiedCookie;
+        cookieTimestamp = Date.now();
+        console.log("[NetMirror] Mobile cookie verified.");
+        return cookieValue;
+      }
+      throw new Error("Mobile verification did not complete; NetMirror may be waiting for an ad click");
+    } catch (error) {
+      cookieValue = "";
+      cookieTimestamp = 0;
+      cookieFailTimestamp = Date.now();
+      console.error("[NetMirror] Mobile cookie verification failed:", error.message);
+      return "";
+    }
+  });
 }
 
-module.exports = { getNetmirrorStreams: getNetmirrorStreams, getStreams: getNetmirrorStreams };
+// src/netmirror/index.js
+
+/* House row format (display only — same streams, URLs, order, counts). */
+function houseName(title, year, plug, quality) {
+  var parts = [];
+  if (title) parts.push(title);
+  if (year) parts.push(year);
+  parts.push(plug);
+  if (quality) parts.push(quality);
+  return parts.join(' ');
+}
+function houseTitle(parts) {
+  return parts.filter(function (p) { return !!p; }).join('  |  ');
+}
+function normQuality(q) {
+  if (q == null) return null;
+  var s = String(q).trim();
+  if (!s) return null;
+  if (/^4k$/i.test(s)) return '2160p';
+  if (/^\d{3,4}p$/i.test(s)) return s;
+  if (/^\d{3,4}$/.test(s)) return s + 'p';
+  return null;
+}
+function extOf(url, fallback) {
+  var u = String(url || '').split('?')[0];
+  var m = u.match(/\.([A-Za-z0-9]+)$/);
+  var e = m ? m[1] : (fallback || '');
+  return e ? e.toUpperCase() : null;
+}
+function cleanName(name) {
+  return String(name || '').replace(/\.(mkv|mp4|avi|webm|m3u8)$/i, '').replace(/[[\]()._-]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function parseSize(str) {
+  if (typeof str !== 'string') return null;
+  var m = str.match(/([\d.]+)\s*([KMGT]B)/i);
+  if (!m) return null;
+  var n = parseFloat(m[1]);
+  var u = m[2].toUpperCase();
+  var mult = u === 'KB' ? 1024 : u === 'MB' ? 1024 * 1024 : u === 'GB' ? 1024 * 1024 * 1024 : 1024 * 1024 * 1024 * 1024;
+  return Math.round(n * mult);
+}
+function getStreams(tmdbId, mediaType, season, episode) {
+  return __async(this, null, function* () {
+    console.log(`[NetMirror] Fetching streams for TMDB ID: ${tmdbId}, Type: ${mediaType}` + (mediaType === "tv" ? `, Season: ${season}, Episode: ${episode}` : ""));
+    try {
+      const settings = globalThis.SCRAPER_SETTINGS || {};
+      const preferred = settings.preferredPlatform || "all";
+      const tmdbType = mediaType === "tv" ? "tv" : "movie";
+      const tmdbResp = yield fetch(`https://api.themoviedb.org/3/${tmdbType}/${tmdbId}?api_key=${TMDB_API_KEY}`, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+          "Accept": "application/json"
+        }
+      });
+      const tmdbData = yield tmdbResp.json();
+      const title = mediaType === "tv" ? tmdbData.name : tmdbData.title;
+      const dateStr = mediaType === "tv" ? tmdbData.first_air_date : tmdbData.release_date;
+      const year = dateStr ? parseInt(String(dateStr).slice(0, 4), 10) : null;
+      if (!title)
+        throw new Error("Could not fetch title from TMDB");
+      let platforms = ["netflix", "primevideo", "hotstar", "disney"];
+      if (preferred !== "all") {
+        platforms = [preferred, ...platforms.filter((p) => p !== preferred)];
+      }
+      for (const platformKey of platforms) {
+        try {
+          const streams = yield fetchFromPlatform(platformKey, title, mediaType, season, episode, year);
+          console.log(`[NetMirror] ${platformKey}: ${streams && streams.length ? streams.length : 0} stream(s)`);
+          if (streams && streams.length > 0) {
+            console.log(`[NetMirror] ${tmdbId} streams ready: ${streams.length}`);
+            return streams;
+          }
+        } catch (e) {
+          // A thrown search is a host-level failure (blocked/timeout);
+          // the other platforms share the same host, so stop here
+          // instead of repeating the same failure four times.
+          break;
+        }
+      }
+      console.log(`[NetMirror] ${tmdbId} streams ready: 0`);
+      return [];
+    } catch (error) {
+      console.log(`[NetMirror] Error: ${error && error.message ? error.message : error}`);
+      console.log(`[NetMirror] ${tmdbId} streams ready: 0`);
+      return [];
+    }
+  });
+}
+function fetchFromPlatform(platformKey, title, mediaType, season, episode, year) {
+  const platform = PLATFORM_MAP[platformKey];
+  return fetchMobileContent(platformKey, platform, title, mediaType, season, episode, year);
+}
+function fetchMobileContent(platformKey, platform, title, mediaType, season, episode, year) {
+  return __async(this, null, function* () {
+    var _a, _b;
+    const base = "https://net89.cc";
+    const cookie = yield bypass(base);
+    const settings = globalThis.SCRAPER_SETTINGS || {};
+    const cookies = [];
+    if (cookie)
+      cookies.push(`t_hash_t=${cookie}`);
+    cookies.push(`ott=${platform.ott}`);
+    if (settings.forceHd !== false)
+      cookies.push("hd=on");
+    const headers = __spreadProps(__spreadValues({}, BASE_HEADERS), { Cookie: cookies.join("; ") });
+    const getJson = (_0, ..._1) => __async(this, [_0, ..._1], function* (url, referer = `${base}/home`, extraHeaders = {}) {
+      const response = yield fetch(url, {
+        headers: __spreadValues(__spreadProps(__spreadValues({}, headers), { Referer: referer }), extraHeaders),
+        signal: __timeoutSignal(2e4)
+      });
+      if (!response.ok)
+        throw new Error(`NetMirror mobile returned HTTP ${response.status}`);
+      return response.json();
+    });
+    const search = yield getJson(`${base}${platform.search}?s=${encodeURIComponent(title)}&t=${Math.floor(Date.now() / 1e3)}`);
+    const results = Array.isArray(search.searchResult) ? search.searchResult : [];
+    if (!results.length)
+      return null;
+    const normalize = (value) => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    const wanted = normalize(title);
+    const rank = (item) => {
+      const candidate = normalize(item.t || item.title);
+      return candidate === wanted ? 0 : candidate.includes(wanted) || wanted.includes(candidate) ? 1 : 2;
+    };
+    results.sort((a, b) => rank(a) - rank(b));
+    const wantedSeason = Number(season);
+    const wantedEpisode = Number(episode);
+    for (const result of results.slice(0, 8)) {
+      if (!result.id)
+        continue;
+      const post = yield getJson(`${base}${platform.post}?id=${encodeURIComponent(result.id)}&t=${Math.floor(Date.now() / 1e3)}`);
+      if (!post || post.status === "n" && post.error)
+        continue;
+      let targetId = result.id;
+      if (mediaType === "tv") {
+        if (post.type !== "t" && !(post.episodes || []).some(Boolean))
+          continue;
+        let episodeEntry = findMobileEpisode(
+          post.episodes,
+          wantedSeason,
+          wantedEpisode,
+          ((_b = (_a = post.season) == null ? void 0 : _a.findIndex((s) => s.selected === true)) != null ? _b : -1) + 1
+        );
+        const seasonEntry = Array.isArray(post.season) ? post.season.find((s) => Number(String(s.s || "").replace(/\D/g, "")) === wantedSeason) : null;
+        if (!episodeEntry && (seasonEntry == null ? void 0 : seasonEntry.id)) {
+          let page = 1;
+          while (page <= 30) {
+            const url = `${base}${platform.episodes}?s=${encodeURIComponent(seasonEntry.id)}&series=${encodeURIComponent(result.id)}&t=${Math.floor(Date.now() / 1e3)}&page=${page}`;
+            const data = yield getJson(url);
+            episodeEntry = findMobileEpisode(data.episodes, wantedSeason, wantedEpisode, wantedSeason);
+            if (episodeEntry || !data.nextPageShow || Number(data.nextPageShow) === 0)
+              break;
+            page++;
+          }
+        }
+        if (!(episodeEntry == null ? void 0 : episodeEntry.id))
+          continue;
+        targetId = episodeEntry.id;
+      } else if (post.type === "t" || (post.episodes || []).some(Boolean)) {
+        continue;
+      }
+      const playlistUrl = `${base}${platform.playlist}?id=${encodeURIComponent(targetId)}&t=${encodeURIComponent(title)}&tm=${Math.floor(Date.now() / 1e3)}`;
+      const playlist = yield getJson(playlistUrl, `${base}/mobile/home?app=1`, {
+        "X-Requested-With": "app.netmirror.netmirrornew",
+        "Accept": "*/*",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors"
+      });
+      const entries = Array.isArray(playlist) ? playlist : playlist.playlist || playlist.data || [];
+      const streams = [];
+      for (const entry of entries) {
+        for (const source of entry.sources || []) {
+          if (!source.file)
+            continue;
+          const streamUrl = /^https?:\/\//i.test(source.file) ? source.file : source.file.startsWith("//") ? `https:${source.file}` : `${base}${source.file.startsWith("/") ? "" : "/"}${source.file}`;
+          const label = source.label || "Auto";
+          const quality = (String(label).match(/\d{3,4}p?/i) || [])[0] || (/full\s*hd/i.test(label) ? "1080p" : /mid\s*hd/i.test(label) ? "720p" : /low\s*hd/i.test(label) ? "480p" : "Auto");
+          const playbackHeaders = {
+            "Accept": "*/*",
+            "Accept-Language": "en-IN,en-US;q=0.9,en;q=0.8",
+            "Connection": "keep-alive",
+            "Referer": `${base}/mobile/home?app=1`,
+            "sec-ch-ua": '"Android WebView";v="149", "Chromium";v="149", "Not)A;Brand";v="24"',
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": '"Android"',
+            "Sec-Fetch-Dest": "empty",
+            "Sec-Fetch-Mode": "cors",
+            "Sec-Fetch-Site": "same-origin",
+            "User-Agent": "Mozilla/5.0 (Linux; Android 13; Pixel 5 Build/TQ3A.230901.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/149.0.7827.91 Safari/537.36 /OS.Gatu v3.0",
+            "X-Requested-With": "app.netmirror.netmirrornew"
+          };
+          if (settings.forceHd !== false)
+            playbackHeaders.Cookie = "hd=on";
+          const q = normQuality(quality);
+          const ext = extOf(streamUrl, "m3u8");
+          streams.push({
+            name: houseName(title, year, "NetMirror", q),
+            title: houseTitle([q ? `📺 ${q}` : null, ext ? `🎞️ ${ext}` : null]),
+            url: streamUrl,
+            quality: q || undefined,
+            headers: playbackHeaders
+          });
+        }
+      }
+      if (streams.length)
+        return streams;
+    }
+    return null;
+  });
+}
+function findMobileEpisode(episodes, season, episode, fallbackSeason) {
+  if (!Array.isArray(episodes))
+    return null;
+  return episodes.find((item) => {
+    if (!item)
+      return false;
+    const epNumber = Number(String(item.ep || "").replace(/\D/g, ""));
+    const seasonNumber = Number(String(item.s || item.sNum || "").replace(/\D/g, "")) || fallbackSeason;
+    return epNumber === episode && seasonNumber === season;
+  }) || null;
+}
+function onSettings() {
+  return Promise.resolve([
+      { type: "header", label: "Source Selection" },
+      {
+        type: "select",
+        key: "preferredPlatform",
+        label: "Preferred Streaming Source",
+        description: "Select which platform to try first. If content isn't found, others will be searched as fallback.",
+        options: [
+          { label: "All Sources (Ordered)", value: "all" },
+          { label: "Netflix", value: "netflix" },
+          { label: "Prime Video", value: "primevideo" },
+          { label: "Hotstar / Disney+", value: "hotstar" }
+        ],
+        defaultValue: "all"
+      },
+      { type: "header", label: "Advanced" },
+      {
+        type: "toggle",
+        key: "forceHd",
+        label: "Force HD Quality",
+        description: "Attempts to force the player into HD mode when possible.",
+        defaultValue: true
+      }
+  ]);
+}
+module.exports = {
+  getNetmirrorStreams: getStreams,
+  getStreams: getStreams,
+  onSettings: onSettings
+};

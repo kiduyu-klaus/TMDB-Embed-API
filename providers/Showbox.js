@@ -177,8 +177,26 @@ const fetchStreamSize = async (url) => {
     }
 };
 
-const FEBBOX_PLAYER_URL = "https://www.febbox.com/file/player";
-const FEBBOX_FILE_SHARE_LIST_URL = "https://www.febbox.com/file/file_share_list";
+// FebBox moved to FebCloud: www.febbox.com now answers every request with a
+// 301 to www.febcloud.com. A redirected POST (player, file list, console)
+// either loses its body (-> {"code":0,"msg":"No fid"}) or drops the ui cookie
+// (-> {"code":-1,"msg":"please login"}), so call the canonical host directly.
+const FEBBOX_BASE_URL = (process.env.FEBBOX_BASE_URL || 'https://www.febcloud.com').replace(/\/+$/, '');
+const FEBBOX_ORIGIN = new URL(FEBBOX_BASE_URL).origin;
+const FEBBOX_HOSTNAME = new URL(FEBBOX_BASE_URL).hostname;
+const FEBBOX_LEGACY_HOST_RE = /(^|\.)febbox\.com$/i;
+const normalizeFebboxUrl = (value) => {
+    if (!value) return value;
+    try {
+        const parsed = new URL(value);
+        if (FEBBOX_LEGACY_HOST_RE.test(parsed.hostname)) parsed.hostname = FEBBOX_HOSTNAME;
+        return parsed.toString();
+    } catch (_) {
+        return value;
+    }
+};
+const FEBBOX_PLAYER_URL = `${FEBBOX_ORIGIN}/file/player`;
+const FEBBOX_FILE_SHARE_LIST_URL = `${FEBBOX_ORIGIN}/file/file_share_list`;
 const videoHeaders = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
 };
@@ -1258,8 +1276,8 @@ const fetchSourcesForSingleFid = async (fidToProcess, shareKey, regionPreference
         'Cookie': `ui=${cookieForRequest}`,
         'Content-Type': 'application/x-www-form-urlencoded',
         'X-Requested-With': 'XMLHttpRequest',
-        'Origin': 'https://www.febbox.com',
-        'Referer': `https://www.febbox.com/share/${shareKey}`,
+        'Origin': FEBBOX_ORIGIN,
+        'Referer': `${FEBBOX_ORIGIN}/share/${shareKey}`,
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         'Accept': '*/*',
     };
@@ -1447,7 +1465,7 @@ class ShowBoxScraper {
 
         // Get the cookie with region preference if site requires it
         let cookieValue = null;
-        if (url.includes('febbox.com')) {
+        if (url.includes('febbox.com') || url.includes('febcloud.com')) {
             if (this.regionPreference) {
                 console.log(`[ShowBoxScraper] Getting cookie with explicit region preference: ${this.regionPreference}`);
                 cookieValue = await getCookieForRequest(this.regionPreference, this.userCookie);
@@ -1622,9 +1640,9 @@ class ShowBoxScraper {
                 const $ = cheerio.load(htmlContent);
                 let directFebboxLink = null;
 
-                $('a[href*="febbox.com/share/"]').each((i, elem) => {
+                $('a[href*="/share/"]').each((i, elem) => {
                     const href = $(elem).attr('href');
-                    if (href && href.includes("febbox.com/share/")) {
+                    if (href && /(?:febbox|febcloud)\.com\/share\//i.test(href)) {
                         directFebboxLink = href;
                         return false;
                     }
@@ -1632,13 +1650,14 @@ class ShowBoxScraper {
 
                 if (!directFebboxLink) {
                     const scriptContents = $('script').map((i, el) => $(el).html()).get().join('\n');
-                    const shareKeyMatch = scriptContents.match(/['"](https?:\/\/www\.febbox\.com\/share\/[a-zA-Z0-9-]+)['"]/);
+                    const shareKeyMatch = scriptContents.match(/['"](https?:\/\/www\.(?:febbox|febcloud)\.com\/share\/[a-zA-Z0-9-]+)['"]/);
                     if (shareKeyMatch && shareKeyMatch[1]) {
                         directFebboxLink = shareKeyMatch[1];
                     }
                 }
 
                 if (directFebboxLink) {
+                    directFebboxLink = normalizeFebboxUrl(directFebboxLink);
                     console.log(`ShowBoxScraper: Successfully fetched FebBox URL: ${directFebboxLink} from HTML`);
                     console.timeEnd(timerLabel);
                     return [{
@@ -1667,7 +1686,7 @@ class ShowBoxScraper {
             try {
                 const apiResponseJson = (typeof apiResponseStr === 'string') ? JSON.parse(apiResponseStr) : apiResponseStr;
                 if (apiResponseJson.code === 1 && apiResponseJson.data && apiResponseJson.data.link) {
-                    const febboxShareUrl = apiResponseJson.data.link;
+                    const febboxShareUrl = normalizeFebboxUrl(apiResponseJson.data.link);
                     console.log(`ShowBoxScraper: Successfully fetched FebBox URL: ${febboxShareUrl} from API`);
                     // timerLabel removed; profiling disabled
                     return [{
@@ -1698,6 +1717,7 @@ class ShowBoxScraper {
 // Function to extract FIDs from FebBox share page
 // MODIFICATION: Accept scraperApiKey -> MODIFICATION: Remove scraperApiKey
 const extractFidsFromFebboxPage = async (febboxUrl, regionPreference = null, userCookie = null) => {
+    febboxUrl = normalizeFebboxUrl(febboxUrl);
     // Removed timerLabel profiling label from extractFidsFromFebboxPage
     let directSources = []; // Initialize directSources
     const cacheSubDirParsed = 'febbox_parsed_page'; // Only cache parsed data
@@ -1972,13 +1992,13 @@ const resolveFebboxShareInfosViaProxy = async (tmdbType, tmdbId, seasonNum = nul
     try {
         const cookieForRequest = await getCookieForRequest(regionPreference, userCookie);
         const shareRes = await axios.get(
-            `https://www.febbox.com/mbp/to_share_page?box_type=${boxType}&mid=${mid}&json=1`,
+            `${FEBBOX_ORIGIN}/mbp/to_share_page?box_type=${boxType}&mid=${mid}&json=1`,
             {
                 headers: {
                     'Cookie': `ui=${cookieForRequest}`,
                     'User-Agent': videoHeaders['User-Agent'],
                     'Accept': 'application/json',
-                    'Referer': 'https://www.febbox.com/'
+                    'Referer': `${FEBBOX_ORIGIN}/`
                 },
                 timeout: 30000,
                 validateStatus: () => true
@@ -1986,7 +2006,7 @@ const resolveFebboxShareInfosViaProxy = async (tmdbType, tmdbId, seasonNum = nul
         );
 
         const shareData = shareRes.data && shareRes.data.data;
-        shareLink = shareData && (shareData.share_link || shareData.shareLink);
+        shareLink = shareData && normalizeFebboxUrl(shareData.share_link || shareData.shareLink);
         if (shareRes.status !== 200 || !shareLink) {
             console.log(`  [Proxy] Share page lookup failed (status=${shareRes.status})`);
             return [];
@@ -2123,7 +2143,7 @@ const getStreamsFromTmdbId = async (tmdbType, tmdbId, seasonNum = null, episodeN
     const streamPromises = febboxShareInfos.map(async (shareInfo) => {
         const streamsFromThisShareInfo = [];
         try {
-            const febboxUrl = shareInfo.febbox_share_url;
+            const febboxUrl = normalizeFebboxUrl(shareInfo.febbox_share_url);
             let baseStreamTitle = shareInfo.showbox_title || "Unknown Title";
             // The proxy route carries its own year; the ShowBox route uses the TMDB year.
             const titleYear = (shareInfo.year != null) ? shareInfo.year : mediaYear;
@@ -2259,6 +2279,7 @@ const getStreamsFromTmdbId = async (tmdbType, tmdbId, seasonNum = null, episodeN
 // MODIFICATION: Accept scraperApiKey -> MODIFICATION: Remove scraperApiKey
 // New parameter: resolveFids, defaults to true. If false, skips fetching sources for FIDs.
 const processShowWithSeasonsEpisodes = async (febboxUrl, showboxTitle, seasonNum, episodeNum, resolveFids = true, regionPreference = null, userCookie = null, retryAttempt = 0) => {
+    febboxUrl = normalizeFebboxUrl(febboxUrl);
     const processTimerLabel = `processShowWithSeasonsEpisodes_total_s${seasonNum}` + (episodeNum ? `_e${episodeNum}` : '_all') + (resolveFids ? '_resolve' : '_noresolve') + (retryAttempt > 0 ? `_retry${retryAttempt}` : '');
     console.time(processTimerLabel);
     console.log(`Processing TV Show: ${showboxTitle}, Season: ${seasonNum}, Episode: ${episodeNum !== null ? episodeNum : 'all'}${resolveFids ? '' : ' (FIDs not resolved)'}${retryAttempt > 0 ? ` (Retry attempt ${retryAttempt})` : ''}`);
@@ -3245,7 +3266,7 @@ const getUiTokenForPStream = async (userCookie = null) => {
             const flowResults = await Promise.all(candidates.map(async (c) => {
                 try {
                     const headers = { 'Cookie': c.startsWith('ui=') ? c : `ui=${c}`, 'Accept': 'application/json, text/javascript, */*; q=0.01' };
-                    const resp = await axios.get('https://www.febbox.com/console/user_cards', { headers, timeout: 30000, validateStatus: () => true });
+                    const resp = await axios.get(`${FEBBOX_ORIGIN}/console/user_cards`, { headers, timeout: 30000, validateStatus: () => true });
                     if (resp.status === 200 && resp.data && resp.data.data && resp.data.data.flow) {
                         const flow = resp.data.data.flow;
                         const remaining = (Number(flow.traffic_limit_mb) || 0) - (Number(flow.traffic_usage_mb) || 0);
