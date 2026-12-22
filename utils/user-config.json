@@ -96,7 +96,7 @@
   "enableVidrockProvider": true,
   "enableVegamoviesProvider": false,
   "enableHdmovie2Provider": false,
-  "enableFramextvProvider": false,
+  "enableFramextvProvider": true,
   "enableMoviesdrive1Provider": false,
   "enableMoviesjoyProvider": false,
   "superstreamProxyEnabled": false,

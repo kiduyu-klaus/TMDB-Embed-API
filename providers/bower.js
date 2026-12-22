@@ -1,19 +1,39 @@
-/* Bowler provider backed by FrameXTV. */
+/* Drift provider backed by the FrameXTV Drift upstream provider. */
 (function () {
   'use strict';
+
   const diagnostics = require('../utils/providerTrace').createProviderTrace('Bowler');
+
+
   const { config } = require('../utils/config');
+
   const proxy = require('../utils/providerProxy').createProviderProxy({
+
     provider: 'Bowler',
+
     config,
+
     settingKey: 'bowlerProxyEnabled',
+
     tracedFetch: diagnostics.fetch,
+
     bypassOrigins: ['https://api.themoviedb.org']
+
   });
+
   const fetch = proxy.fetch;
-  const API = 'https://api.framextv.fun';
-  const PROVIDER = "bowler";
-  const LABEL = "Bowler";
+  const API = 'https://edge2.framextv.app';
+  const SITE_ORIGIN = 'https://framextv.pro';
+  const API_HEADERS = {
+    Accept: 'application/json',
+    Origin: SITE_ORIGIN,
+    Referer: SITE_ORIGIN + '/'
+  };
+  // FrameXTV provider ID queried by this provider.
+  const PROVIDER = "drift";
+  const LABEL = "Drift";
+  const EXPAND_CONCURRENCY = 6;
+  const REQUEST_TIMEOUT_MS = 25000;
 
   function fetchWithin(url, options, milliseconds) {
     const work = Promise.resolve().then(function () { return fetch(url, options); });
@@ -23,11 +43,40 @@
       work.then(function (value) { clearTimeout(timer); resolve(value); }, function (error) { clearTimeout(timer); reject(error); });
     });
   }
+
+  function mapLimit(items, limit, iteratee) {
+    const results = new Array(items.length);
+    let next = 0;
+    function worker() {
+      if (next >= items.length) return Promise.resolve();
+      const index = next++;
+      return Promise.resolve().then(function () { return iteratee(items[index], index); })
+        .then(function (value) { results[index] = value; return worker(); },
+          function () { results[index] = undefined; return worker(); });
+    }
+    const workers = [];
+    const count = Math.min(limit, items.length);
+    for (let i = 0; i < count; i++) workers.push(worker());
+    return Promise.all(workers).then(function () { return results; });
+  }
+
   function httpUrl(value) {
     if (typeof value !== 'string') return '';
     value = value.trim();
+    if (/^\/\//.test(value)) value = 'https:' + value;
     if (/^\/api\//.test(value)) return API + value;
     return /^https?:\/\//i.test(value) ? value : '';
+  }
+
+  function isPlaceholderUrl(url) {
+    // Requests without a browser Origin/Referer are answered with this
+    // placeholder clip instead of real streams; never expose it to clients.
+    try {
+      const pathname = new URL(url).pathname;
+      return /(?:^|\/)bumper\.m3u8$/i.test(pathname);
+    } catch (_) {
+      return false;
+    }
   }
 
   function headers(value) {
@@ -44,13 +93,19 @@
     return (Array.isArray(value) ? value : []).map(function (item) {
       if (!item || typeof item !== 'object') return null;
       const url = httpUrl(item.url);
-      if (!url || seen[url]) return null;
+      if (!url || isPlaceholderUrl(url) || seen[url]) return null;
       seen[url] = true;
+      const language = item.language || item.lang || '';
+      const lang = item.lang || item.language || '';
       return {
-        id: url,
+        id: item.id || url,
         url: url,
-        language: item.language || item.lang || 'Unknown',
-        name: item.label || 'FrameXTV',
+        label: item.label || item.name || language || lang || 'Unknown',
+        lang: lang,
+        language: language || lang,
+        format: item.format,
+        source: item.source,
+        isDefault: item.isDefault === true,
         headers: headers(item.headers)
       };
     }).filter(function (item) { return item !== null; });
@@ -58,14 +113,16 @@
 
   function normalize(payload) {
     if (!payload || payload.success === false || !Array.isArray(payload.sources)) return [];
+    const payloadSubtitles = Array.isArray(payload.subtitles) ? payload.subtitles : [];
     const seen = {};
     return payload.sources.map(function (source) {
       if (!source || typeof source !== 'object') return null;
       const url = httpUrl(source.url);
+      const type = String(source.type || '').toLowerCase();
       // A web player cannot be played as a media stream by Nuvio.
-      if (!url || source.type === 'iframe' || source.type === 'embed' || seen[url]) return null;
+      if (!url || isPlaceholderUrl(url) || type === 'iframe' || type === 'embed' || seen[url]) return null;
       seen[url] = true;
-      const server = source.server || payload.provider || 'Auto';
+      const server = source.server || payload.provider || LABEL || 'Auto';
       let quality = typeof source.quality === 'string' && source.quality.trim()
         ? source.quality : 'Auto';
       // Some API fields are server tags (dcloud/tcloud), not resolutions.
@@ -83,9 +140,10 @@
           ' | ' + quality + (audio ? ' | ' + audio : ''),
         quality: quality,
         _audio: audio,
+        _provider: payload.provider || PROVIDER,
         url: url,
         headers: requestHeaders,
-        subtitles: subtitles((Array.isArray(payload.subtitles) ? payload.subtitles : [])
+        subtitles: subtitles(payloadSubtitles
           .concat(Array.isArray(source.subtitles) ? source.subtitles : [])),
         _type: source.type
       };
@@ -176,7 +234,7 @@
     return { name: stream.name, title: stream.title.split(' | ').slice(0, 2).join(' | ') +
       ' | ' + quality + (stream._audio ? ' | ' + stream._audio : '') + (extra ? ' | ' + extra : ''),
       quality: quality, url: url, type: stream._type || stream.type || '',
-      headers: stream.headers, subtitles: stream.subtitles };
+      headers: stream.headers, subtitles: stream.subtitles, _provider: stream._provider };
   }
 
   function expandQualities(stream) {
@@ -204,7 +262,7 @@
       const master = parseMaster(response.text, response.base);
       // Drop confirmed HTML error pages. Retain API URLs when a probe fails.
       if (!master) {
-        const isErrorPage = /^\s*(?:<!doctype|<html|[\[{])/i.test(response.text);
+        const isErrorPage = /^\s*(?:<!doctype|<html|[[{])/i.test(response.text);
         diagnostics.log('playlist.invalid', {
           characters: response.text.length,
           isErrorPage: isErrorPage,
@@ -251,6 +309,40 @@
     });
   }
 
+  function fetchProviderStreams(query) {
+    const url = API + '/api/stream?' + query + '&provider=' + encodeURIComponent(PROVIDER);
+    diagnostics.log('source-list.request', { provider: PROVIDER, url: url });
+    return Promise.resolve().then(function () {
+      return fetchWithin(url, { headers: API_HEADERS }, REQUEST_TIMEOUT_MS);
+    }).then(function (response) {
+      diagnostics.log('source-list.response', {
+        status: response.status,
+        url: response.url || url
+      });
+      if (!response.ok) {
+        const error = new Error('API HTTP ' + response.status);
+        error.status = response.status;
+        throw error;
+      }
+      return response.json();
+    }).then(function (payload) {
+      const sourceCount = payload && Array.isArray(payload.sources) ? payload.sources.length : 0;
+      const subtitleCount = payload && Array.isArray(payload.subtitles) ? payload.subtitles.length : 0;
+      diagnostics.log('source-list.parsed', {
+        success: !!payload && payload.success !== false,
+        sources: sourceCount,
+        subtitles: subtitleCount,
+        provider: payload && payload.provider,
+        code: payload && payload.code,
+        error: payload && payload.error ? String(payload.error).slice(0, 160) : undefined
+      });
+      if (!payload || payload.success === false) return [];
+      const streams = normalize(payload);
+      diagnostics.log('sources.normalized', { sources: streams.length });
+      return streams;
+    });
+  }
+
   function getStreams(tmdbId, mediaType, season, episode) {
     let type = String(mediaType || '').toLowerCase();
     if (type === 'series') type = 'tv';
@@ -269,7 +361,7 @@
       diagnostics.log('lookup.rejected', { reason: 'invalid TMDB ID', tmdbId: id });
       return Promise.resolve([]);
     }
-    let url = API + '/api/stream?type=' + type + '&id=' + encodeURIComponent(id);
+    let query = 'type=' + encodeURIComponent(type) + '&id=' + encodeURIComponent(id);
     if (type === 'tv') {
       const s = String(season == null ? '' : season);
       const e = String(episode == null ? '' : episode);
@@ -282,44 +374,26 @@
         });
         return Promise.resolve([]);
       }
-      url += '&season=' + encodeURIComponent(s) + '&episode=' + encodeURIComponent(e);
+      query += '&season=' + encodeURIComponent(s) + '&episode=' + encodeURIComponent(e);
     }
-    url += '&provider=' + encodeURIComponent(PROVIDER);
-    diagnostics.log('source-list.request', { provider: PROVIDER, url: url });
-    return Promise.resolve().then(function () {
-      return fetchWithin(url, { headers: { Accept: 'application/json' } }, 25000);
-    }).then(function (response) {
-      diagnostics.log('source-list.response', {
-        status: response.status,
-        url: response.url || url
-      });
-      if (!response.ok) throw new Error('API HTTP ' + response.status);
-      return response.json();
-    }).then(function (payload) {
-      diagnostics.log('source-list.parsed', {
-        success: !!payload && payload.success !== false,
-        sources: payload && Array.isArray(payload.sources) ? payload.sources.length : 0,
-        provider: payload && payload.provider
-      });
-      const streams = normalize(payload);
-      diagnostics.log('sources.normalized', { sources: streams.length });
-      return streams;
-    }).then(function (streams) {
-      // Each FrameXTV provider is a separate Nuvio scraper, so one failed API
-      // provider cannot discard the results from the other scrapers.
-      return Promise.all(streams.map(expandQualities)).then(function (groups) {
+    return fetchProviderStreams(query).then(function (streams) {
+      return mapLimit(streams, EXPAND_CONCURRENCY, expandQualities).then(function (groups) {
         const result = [];
         const seen = {};
-        groups.forEach(function (group) { group.forEach(function (stream) {
-          if (!seen[stream.url]) { seen[stream.url] = true; result.push(stream); }
-        }); });
+        groups.forEach(function (group) {
+          if (!Array.isArray(group)) return;
+          group.forEach(function (stream) {
+            if (!seen[stream.url]) { seen[stream.url] = true; result.push(stream); }
+          });
+        });
         diagnostics.log('lookup.complete', { streams: result.length });
         return result;
       });
     }).catch(function (error) {
       diagnostics.log('lookup.failed', {
         errorType: error && error.name,
-        code: error && error.code
+        code: error && error.code,
+        status: error && error.status
       });
       return [];
     });
