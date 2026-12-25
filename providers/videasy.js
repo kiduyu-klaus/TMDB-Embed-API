@@ -61,12 +61,9 @@ function encodeRfc3986(value) {
     );
 }
 
-// The upstream expects a double encoded title: "Game of Thrones" -> "Game%20of%20Thrones"
-// -> "Game%2520of%2520Thrones".
-function doubleEncode(value) {
-    return encodeRfc3986(encodeRfc3986(value));
-}
-
+// The upstream expects a double encoded title: URLSearchParams encodes the
+// single-encoded value once more, so "Game of Thrones" reaches the API as
+// "Game%2520of%2520Thrones".
 function withTimeout(factory, ms, label) {
     const controller = new AbortController();
     const timer = setTimeout(() => {
