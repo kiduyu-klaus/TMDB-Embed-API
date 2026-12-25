@@ -4,6 +4,7 @@ const tracedFetch = diagnostics.fetch;
 
 const BASE_URL = "https://mapple.fun";
 const DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36 OPR/137.0.0.0";
+const SUBTITLE_SERVER_ACTION_ID = "408b3c776e981e622e339a1dd7a4372bb6f8295727";
 
 const SOURCES = [
     { name: "Poseidon", key: "s25" },
@@ -87,22 +88,23 @@ async function createSession(tmdbId, mediaType, tvSlug, referer) {
         jar.update(home);
         await home.text();
 
-        const sessionResponse = await tracedFetch(`${BASE_URL}/api/ui/session`, {
+        const bootstrapResponse = await tracedFetch(`${BASE_URL}/api/ui/bootstrap`, {
             method: "POST",
-            headers: apiHeaders(referer, jar, true)
+            headers: apiHeaders(referer, jar, true),
+            body: "{}"
         });
-        jar.update(sessionResponse);
-        if (!sessionResponse.ok) return null;
-        const session = await sessionResponse.json();
-        const requestToken = session?.token;
+        jar.update(bootstrapResponse);
+        if (!bootstrapResponse.ok) return null;
+        const bootstrap = await bootstrapResponse.json();
+        const requestToken = bootstrap?.token;
         if (!requestToken) return null;
 
         const mediaPayload = {
             mediaId: Number(tmdbId),
             mediaType,
+            tv_slug: tvSlug,
             requestToken
         };
-        if (mediaType === "tv") mediaPayload.tv_slug = tvSlug;
 
         const mediaResponse = await tracedFetch(`${BASE_URL}/api/media-session`, {
             method: "POST",
@@ -122,7 +124,7 @@ async function createSession(tmdbId, mediaType, tvSlug, referer) {
             };
         }
 
-        const playbackResponse = await tracedFetch(`${BASE_URL}/api/playback-init`, {
+        const playbackResponse = await tracedFetch(`${BASE_URL}/api/media-session`, {
             method: "POST",
             headers: apiHeaders(referer, jar, true),
             body: JSON.stringify(mediaPayload)
@@ -141,7 +143,7 @@ async function createSession(tmdbId, mediaType, tvSlug, referer) {
 
 async function fetchServerStream(server, tmdbId, mediaType, tvSlug, session) {
     try {
-        const encryptedResponse = await tracedFetch(`${BASE_URL}/api/encrypt`, {
+        const prepareResponse = await tracedFetch(`${BASE_URL}/api/media/prepare`, {
             method: "POST",
             headers: apiHeaders(session.referer, session.jar, true),
             body: JSON.stringify({
@@ -155,14 +157,19 @@ async function fetchServerStream(server, tmdbId, mediaType, tvSlug, session) {
                 requestToken: session.requestToken
             })
         });
-        if (!encryptedResponse.ok) return null;
-        const encrypted = await encryptedResponse.json();
-        if (!encrypted?.url) return null;
+        session.jar.update(prepareResponse);
+        if (!prepareResponse.ok) return null;
+        const prepare = await prepareResponse.json();
+        if (!prepare?.url) return null;
 
-        const streamUrl = `${BASE_URL}${encrypted.url}&requestToken=${encodeURIComponent(session.requestToken)}&token=${encodeURIComponent(session.playbackToken)}`;
+        const separator = prepare.url.includes("?") ? "&" : "?";
+        const streamUrl =
+            `${BASE_URL}${prepare.url}${separator}requestToken=${encodeURIComponent(session.requestToken)}` +
+            `&token=${encodeURIComponent(session.playbackToken)}`;
         const resolvedResponse = await tracedFetch(streamUrl, {
             headers: apiHeaders(session.referer, session.jar)
         });
+        session.jar.update(resolvedResponse);
         if (!resolvedResponse.ok) return null;
         const resolved = await resolvedResponse.json();
         const url = resolved?.success ? resolved?.data?.stream_url : "";
@@ -186,6 +193,49 @@ async function fetchServerStream(server, tmdbId, mediaType, tvSlug, session) {
     }
 }
 
+function extractSubtitleArray(responseText) {
+    for (const line of responseText.split(/\r?\n/)) {
+        const match = line.match(/^\d+:([\s\S]*)$/);
+        if (!match) continue;
+        try {
+            const value = JSON.parse(match[1]);
+            if (Array.isArray(value) &&
+                value.some(item => item && typeof item.url === "string")) {
+                return value;
+            }
+        } catch (_) {}
+    }
+    return [];
+}
+
+async function fetchSubtitles(tmdbId, mediaType, session) {
+    try {
+        const response = await tracedFetch(session.referer, {
+            method: "POST",
+            headers: {
+                ...apiHeaders(session.referer, session.jar),
+                Accept: "text/x-component",
+                "Next-Action": SUBTITLE_SERVER_ACTION_ID,
+                "Content-Type": "text/plain;charset=UTF-8"
+            },
+            body: JSON.stringify([{ mediaId: Number(tmdbId), mediaType }])
+        });
+        session.jar.update(response);
+        if (!response.ok) return [];
+        const text = await response.text();
+        return extractSubtitleArray(text)
+            .filter(subtitle => subtitle && typeof subtitle.url === "string")
+            .map(subtitle => ({
+                url: subtitle.url,
+                lang: subtitle.lang || "und",
+                label: subtitle.label || subtitle.lang || "Unknown"
+            }));
+    } catch (error) {
+        diagnostics.log("subtitles.error", { tmdbId, mediaType, error: error.message });
+        return [];
+    }
+}
+
 async function getStreamsImpl(tmdbId, mediaType, season, episode) {
     try {
         if (!/^\d+$/.test(String(tmdbId))) return [];
@@ -203,12 +253,13 @@ async function getStreamsImpl(tmdbId, mediaType, season, episode) {
         const results = await Promise.all(
             SOURCES.map(source => fetchServerStream(source, tmdbId, type, tvSlug, session))
         );
+        const subtitles = await fetchSubtitles(tmdbId, type, session);
         const seen = new Set();
         const streams = results.filter(stream => {
             if (!stream || !stream.url || seen.has(stream.url)) return false;
             seen.add(stream.url);
             return true;
-        });
+        }).map(stream => subtitles.length ? { ...stream, subtitles } : stream);
         diagnostics.log("streams.resolved", {
             tmdbId,
             mediaType: type,

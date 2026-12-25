@@ -354,7 +354,7 @@
     ]
   },
   "enableMovieboxProvider": true,
-  "enableMappleProvider": false,
+  "enableMappleProvider": true,
   "enableVidboltProvider": true,
   "enableVidlyProvider": true
 }
