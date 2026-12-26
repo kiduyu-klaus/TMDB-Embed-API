@@ -10,21 +10,92 @@ const P_HEADERS = {
     "Referer": `${BASE_URL}/`,
     "User-Agent": USER_AGENT,
 };
-const HEADERS = { ...P_HEADERS, "Accept": "application/json" };
-const SERVERS = ["quantum", "vega", "callisto", "orion", "fastva"];
+
+// Player pages only render inside an iframe navigation context; without these
+// headers the site returns 404 for every /movie and /tv route.
+const EMBED_HEADERS = {
+    "User-Agent": USER_AGENT,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Sec-Fetch-Dest": "iframe",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "cross-site",
+    "Referer": "https://example.com/",
+};
+
+// /api/resolve sits behind Cloudflare and an app-level token. The Sec-Fetch/
+// Origin headers satisfy Cloudflare; x-vb-token (scraped from the embed page)
+// authorises the request. Without the token the API answers {"error":"Forbidden"}.
+function resolveHeaders(token, referer) {
+    const headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json, text/plain, */*",
+        "Referer": referer || `${BASE_URL}/`,
+        "Origin": BASE_URL,
+        "Sec-Fetch-Site": "same-origin",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Dest": "empty",
+    };
+    if (token) headers["x-vb-token"] = token;
+    return headers;
+}
+
+const SERVERS = ["orion", "atlas", "comet", "quantum", "vega", "dracula", "stray"];
 const SERVER_LABELS = {
+    orion: "Orion",
+    atlas: "Atlas",
+    comet: "Comet",
     quantum: "Quantum",
     vega: "Vega",
-    callisto: "Callisto",
-    orion: "Orion",
-    fastva: "FastVA",
+    dracula: "Dracula",
+    stray: "Stray",
 };
-const Q_2160 = { label: "2160p", prefix: "\u200B".repeat(20) };
-const Q_1080 = { label: "1080p", prefix: "\u200B".repeat(17) + "\uFEFF\u200B\u200B" };
 
-async function fetchResolverPayload(queryString) {
+const QUALITY_ORDER = ["2160p", "1080p", "720p", "480p", "360p", "240p"];
+
+function pickBestQuality(qualities) {
+    if (!Array.isArray(qualities)) return null;
+    const normalized = qualities.map((q) => String(q).trim().toLowerCase());
+    for (const target of QUALITY_ORDER) {
+        if (normalized.includes(target)) return target;
+    }
+    return null;
+}
+
+function parseQuality(rawQuality, qualities) {
+    const best = pickBestQuality(qualities);
+    if (best) return best;
+    const normalized = String(rawQuality || "").trim().toLowerCase();
+    if (/2160|4k|uhd/.test(normalized)) return "2160p";
+    if (/1080|fhd/.test(normalized)) return "1080p";
+    if (/720/.test(normalized)) return "720p";
+    if (/480/.test(normalized)) return "480p";
+    if (/360/.test(normalized)) return "360p";
+    return "Auto";
+}
+
+// The player bootstraps with a per-page token (window.__vbTok) that the
+// /api/resolve endpoint requires via the x-vb-token header.
+async function fetchEmbedToken(pagePath) {
     try {
-        const response = await tracedFetch(`${BASE_URL}/api/resolve?${queryString}`, { headers: HEADERS });
+        const response = await tracedFetch(`${BASE_URL}${pagePath}`, { headers: EMBED_HEADERS });
+        if (!response.ok) {
+            diagnostics.log('embed.empty', { pagePath, status: response.status });
+            return null;
+        }
+        const html = await response.text();
+        const match = html.match(/__vbTok\s*=\s*["']([^"']+)["']/);
+        const token = match ? match[1] : null;
+        diagnostics.log('embed.token', { pagePath, hasToken: Boolean(token) });
+        return token;
+    } catch (error) {
+        diagnostics.log('embed.failed', { pagePath, error: error.message });
+        return null;
+    }
+}
+
+async function fetchResolverPayload(queryString, token, referer) {
+    try {
+        const response = await tracedFetch(`${BASE_URL}/api/resolve?${queryString}`, { headers: resolveHeaders(token, referer) });
         if (!response.ok) {
             diagnostics.log('resolver.empty', { queryString, status: response.status });
             return null;
@@ -36,13 +107,6 @@ async function fetchResolverPayload(queryString) {
     }
 }
 
-function parseQuality(rawQuality) {
-    const normalized = String(rawQuality || "").trim().toLowerCase();
-    if (/2160|4k|uhd/.test(normalized)) return Q_2160;
-    if (/1080|fhd/.test(normalized)) return Q_1080;
-    return null;
-}
-
 function parseSources(payload) {
     const stream = payload && payload.stream;
     const rawSources = stream && Array.isArray(stream.sources) ? stream.sources : [];
@@ -51,10 +115,8 @@ function parseSources(payload) {
 
     for (const source of rawSources) {
         if (!source || typeof source.url !== "string" || !source.url || seenUrls.has(source.url)) continue;
-        const quality = parseQuality(source.quality || source.name);
-        if (!quality) continue;
         seenUrls.add(source.url);
-        candidates.push({ url: source.url, quality });
+        candidates.push({ url: source.url, quality: parseQuality(source.quality || source.name, source.qualities) });
     }
 
     return {
@@ -63,14 +125,14 @@ function parseSources(payload) {
     };
 }
 
-async function locateSources(queryString) {
-    const primary = parseSources(await fetchResolverPayload(queryString));
+async function locateSources(queryString, token, referer) {
+    const primary = parseSources(await fetchResolverPayload(queryString, token, referer));
     diagnostics.log('resolver.primary', { queryString, candidates: primary.candidates.length, server: primary.serverName });
     if (primary.candidates.length) return primary;
 
     const fallbacks = await Promise.all(
         SERVERS.map(async (server) => {
-            const parsed = parseSources(await fetchResolverPayload(`${queryString}&prefer=${server}`));
+            const parsed = parseSources(await fetchResolverPayload(`${queryString}&prefer=${server}`, token, referer));
             diagnostics.log('resolver.fallback', { server, candidates: parsed.candidates.length, serverName: parsed.serverName });
             return { candidates: parsed.candidates, serverName: parsed.serverName || server };
         })
@@ -108,20 +170,23 @@ async function getStreamsImpl(tmdbId, mediaType, season, episode) {
         return [];
     }
 
+    const pagePath = isSeries ? `/tv/${tmdbId}/${season}/${episode}` : `/movie/${tmdbId}`;
     const queryString = isSeries
-        ? `type=tv&id=${tmdbId}&season=${season}&episode=${episode}`
-        : `type=movie&id=${tmdbId}`;
+        ? `type=tv&id=${tmdbId}&season=${season}&episode=${episode}&hevc=0`
+        : `type=movie&id=${tmdbId}&hevc=0`;
+    const referer = `${BASE_URL}${pagePath}`;
 
-    const { candidates, serverName } = await locateSources(queryString);
+    const token = await fetchEmbedToken(pagePath);
+    const { candidates, serverName } = await locateSources(queryString, token, referer);
     const serverLabel = formatServer(serverName);
 
-    const streams = candidates.slice(0, 3).map(({ url, quality }) => {
-        const label = `${quality.prefix}VidBolt${serverLabel} \u2022 ${quality.label}`;
+    const streams = candidates.slice(0, 8).map(({ url, quality }) => {
+        const label = `VidBolt${serverLabel} \u2022 ${quality}`;
         return {
             name: label,
             title: label,
             url,
-            quality: quality.label,
+            quality,
             headers: P_HEADERS,
         };
     });
