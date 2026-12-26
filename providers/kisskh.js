@@ -6,7 +6,9 @@ const diagnostics = require('../utils/providerTrace').createProviderTrace('Kissk
 const KISSKH_API = (process.env.KISSKH_API_URL || 'https://kisskh.do/api').replace(/\/+$/, '');
 const ENC_DEC_API = (process.env.KISSKH_ENC_DEC_API || 'https://enc-dec.app/api').replace(/\/+$/, '');
 const TMDB_API = 'https://api.themoviedb.org/3';
-const REQUEST_TIMEOUT_MS = Number(process.env.KISSKH_TIMEOUT_MS || 20000);
+const REQUEST_TIMEOUT_MS = Math.min(20000, Math.max(1000, Number(process.env.KISSKH_TIMEOUT_MS || 18000)));
+const EXTRACTION_TIMEOUT_MS = Math.min(23000, Math.max(1000, Number(process.env.KISSKH_TOTAL_TIMEOUT_MS || 22000)));
+const SUBTITLE_TIMEOUT_MS = Math.min(5000, Math.max(1000, Number(process.env.KISSKH_SUBTITLE_TIMEOUT_MS || 3000)));
 const USER_AGENT = process.env.KISSKH_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36';
 const HEADERS = {
@@ -57,6 +59,21 @@ function requestConfig(extra = {}) {
     };
 }
 
+function createChildAbortController(parentSignal, timeoutMs) {
+    const controller = new AbortController();
+    const abortFromParent = () => controller.abort(parentSignal.reason);
+    if (parentSignal?.aborted) abortFromParent();
+    else parentSignal?.addEventListener('abort', abortFromParent, { once: true });
+    const timer = setTimeout(() => controller.abort(new Error('KissKH subtitle deadline exceeded')), timeoutMs);
+    return {
+        signal: controller.signal,
+        dispose() {
+            clearTimeout(timer);
+            parentSignal?.removeEventListener('abort', abortFromParent);
+        },
+    };
+}
+
 function extractList(payload, keys = ['episodes', 'Episodes', 'data', 'result', 'results']) {
     if (Array.isArray(payload)) return payload;
     if (!payload || typeof payload !== 'object') return [];
@@ -103,21 +120,22 @@ function bestMatch(items, title, year, season) {
     return candidates[0].item;
 }
 
-async function tmdbDetails(tmdbId, mediaType, apiKey) {
+async function tmdbDetails(tmdbId, mediaType, apiKey, signal) {
     const kind = mediaType === 'movie' ? 'movie' : 'tv';
     const response = await tracedGet(`${TMDB_API}/${kind}/${encodeURIComponent(String(tmdbId))}`, {
         params: { api_key: apiKey },
         timeout: REQUEST_TIMEOUT_MS,
+        signal,
     });
     return response.data;
 }
 
-async function findEpisode(tmdbId, mediaType, season, episode) {
+async function findEpisode(tmdbId, mediaType, season, episode, signal) {
     const apiKey = getTmdbApiKey();
     if (!apiKey) throw new Error('TMDB API key is required for KissKH');
 
     const kind = mediaType === 'movie' ? 'movie' : 'tv';
-    const details = await tmdbDetails(tmdbId, kind, apiKey);
+    const details = await tmdbDetails(tmdbId, kind, apiKey, signal);
     const title = kind === 'movie' ? details.title : details.name;
     const date = kind === 'movie' ? details.release_date : details.first_air_date;
     const year = date ? String(date).slice(0, 4) : null;
@@ -125,13 +143,14 @@ async function findEpisode(tmdbId, mediaType, season, episode) {
 
     const searchResponse = await tracedGet(`${KISSKH_API}/DramaList/Search`, requestConfig({
         params: { q: title, type: 0 },
+        signal,
     }));
     const match = bestMatch(extractList(searchResponse.data), title, year, kind === 'tv' ? season : null);
     diagnostics.log('catalog.match', { title, matchTitle: match.title || match.name || title, matchId: match.id });
 
     const dramaResponse = await tracedGet(
         `${KISSKH_API}/DramaList/Drama/${encodeURIComponent(String(match.id))}`,
-        requestConfig({ params: { isq: 'true' } }),
+        requestConfig({ params: { isq: 'true' }, signal }),
     );
     const episodes = extractList(dramaResponse.data);
     const targetEpisode = kind === 'movie' ? 1 : Number(episode);
@@ -150,10 +169,11 @@ async function findEpisode(tmdbId, mediaType, season, episode) {
     return resolved;
 }
 
-async function getEncryptedKey(episodeId, type) {
+async function getEncryptedKey(episodeId, type, signal) {
     const response = await tracedGet(`${ENC_DEC_API}/enc-kisskh`, {
         params: { text: episodeId, type },
         timeout: REQUEST_TIMEOUT_MS,
+        signal,
     });
     if (!response.data || response.data.status !== 200) {
         throw new Error(`KissKH ${type} key endpoint failed`);
@@ -188,36 +208,35 @@ function normalizeSubtitle(item, index, defaultHeaders) {
     };
 }
 
-async function getSubtitles(episodeId, defaultHeaders) {
+async function getSubtitles(episodeId, defaultHeaders, signal) {
     try {
-        const key = await getEncryptedKey(episodeId, 'sub');
+        const key = await getEncryptedKey(episodeId, 'sub', signal);
         const response = await tracedGet(`${KISSKH_API}/Sub/${encodeURIComponent(episodeId)}`, requestConfig({
             params: { kkey: key },
+            signal,
         }));
-        const entries = Array.isArray(response.data) ? response.data : extractList(response.data, ['subtitles', 'Subtitles', 'data']);
-        const output = [];
-        for (let index = 0; index < entries.length; index += 1) {
-            const item = entries[index];
+        const entries = (Array.isArray(response.data) ? response.data : extractList(response.data, ['subtitles', 'Subtitles', 'data'])).slice(0, 8);
+        const output = await Promise.all(entries.map(async (item, index) => {
             const rawUrl = item && (item.src || item.url || item.file);
-            if (!rawUrl) continue;
+            if (!rawUrl) return null;
             try {
                 const decrypted = await tracedGet(`${ENC_DEC_API}/dec-kisskh`, {
                     params: { url: rawUrl },
                     timeout: REQUEST_TIMEOUT_MS,
                     responseType: 'text',
+                    signal,
                 });
                 const subtitleUrl = typeof decrypted.data === 'string' && /^https?:\/\//i.test(decrypted.data.trim())
                     ? decrypted.data.trim()
                     : `${ENC_DEC_API}/dec-kisskh?url=${encodeURIComponent(rawUrl)}`;
-                const subtitle = normalizeSubtitle({ ...item, url: subtitleUrl }, index, defaultHeaders);
-                if (subtitle) output.push(subtitle);
+                return normalizeSubtitle({ ...item, url: subtitleUrl }, index, defaultHeaders);
             } catch {
-                const subtitle = normalizeSubtitle({ ...item, url: rawUrl }, index, defaultHeaders);
-                if (subtitle) output.push(subtitle);
+                return normalizeSubtitle({ ...item, url: rawUrl }, index, defaultHeaders);
             }
-        }
-        diagnostics.log('subtitles.complete', { episodeId, count: output.length });
-        return output;
+        }));
+        const subtitles = output.filter(Boolean);
+        diagnostics.log('subtitles.complete', { episodeId, count: subtitles.length });
+        return subtitles;
     } catch (error) {
         console.warn(`[KissKH] Subtitle lookup failed: ${error.message}`);
         return [];
@@ -225,10 +244,20 @@ async function getSubtitles(episodeId, defaultHeaders) {
 }
 
 async function getKisskhStreams(...args) {
-    return diagnostics.run(() => getKisskhStreamsImpl(...args), args);
+    const [tmdbId, mediaType = 'movie', season = null, episode = null] = args;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error('KissKH extraction deadline exceeded')), EXTRACTION_TIMEOUT_MS);
+    try {
+        return await diagnostics.run(
+            () => getKisskhStreamsImpl(tmdbId, mediaType, season, episode, controller.signal),
+            args,
+        );
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
-async function getKisskhStreamsImpl(tmdbId, mediaType = 'movie', season = null, episode = null) {
+async function getKisskhStreamsImpl(tmdbId, mediaType = 'movie', season = null, episode = null, signal) {
     const started = Date.now();
     diagnostics.log('streams.start', { tmdbId, mediaType, season, episode, endpoint: endpointName(KISSKH_API) });
     try {
@@ -237,19 +266,16 @@ async function getKisskhStreamsImpl(tmdbId, mediaType = 'movie', season = null, 
             diagnostics.log('streams.rejected', { reason: 'missing-season-or-episode' });
             return [];
         }
-        const resolved = await findEpisode(tmdbId, kind, season, episode);
+        const resolved = await findEpisode(tmdbId, kind, season, episode, signal);
         const episodeId = resolved.episodeId;
         diagnostics.log('episode.resolved', { episodeId, title: resolved.title, matchTitle: resolved.matchTitle });
         const referer = `${KISSKH_API}/`;
         const headers = { Referer: referer, 'User-Agent': USER_AGENT };
 
-        const [videoKey, subtitles] = await Promise.all([
-            getEncryptedKey(episodeId, 'vid'),
-            getSubtitles(episodeId, headers),
-        ]);
+        const videoKey = await getEncryptedKey(episodeId, 'vid', signal);
         const videoResponse = await tracedGet(
             `${KISSKH_API}/DramaList/Episode/${encodeURIComponent(episodeId)}.png`,
-            requestConfig({ params: { err: 'false', ts: '', time: '', kkey: videoKey } }),
+            requestConfig({ params: { err: 'false', ts: '', time: '', kkey: videoKey }, signal }),
         );
         const video = parseVideoPayload(videoResponse.data);
         if (!video || !video.url) {
@@ -257,6 +283,10 @@ async function getKisskhStreamsImpl(tmdbId, mediaType = 'movie', season = null, 
             return [];
         }
 
+        // Subtitle decryption is optional; do not let a slow subtitle service block the stream.
+        const subtitleDeadline = createChildAbortController(signal, SUBTITLE_TIMEOUT_MS);
+        const subtitles = await getSubtitles(episodeId, headers, subtitleDeadline.signal)
+            .finally(() => subtitleDeadline.dispose());
         const url = video.url;
         const streamTitle = `${resolved.title}${kind === 'tv' ? `\nS${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}` : ''}`;
         const anime = isAnimeEndpoint(mediaType, KISSKH_API, url);

@@ -852,7 +852,10 @@ router.get('/api/streams/:provider/:type/:tmdbId', requireStreamToken, async (re
     metrics.streamRequests++;
     metrics.providerCalls[prov.name] = (metrics.providerCalls[prov.name]||0)+1;
     const tmdbType = type === 'movie' || (type === 'anime' && season === null && episode === null) ? 'movie' : 'tv';
-    const imdbId = await resolveImdbId(tmdbType, tmdbId); if (imdbId) metrics.tmdbToImdbLookups++;
+    // KissKH resolves directly from TMDB metadata and never consumes IMDb IDs.
+    // Skip this optional network lookup so it cannot delay the provider request.
+    const imdbId = prov.name === 'kisskh' ? null : await resolveImdbId(tmdbType, tmdbId);
+    if (imdbId) metrics.tmdbToImdbLookups++;
     const t0 = Date.now();
     let streams = await prov.fetch({ tmdbId, type, season, episode, imdbId, filters:{} });
     const providerTimings = { [prov.name]: Date.now()-t0 };
