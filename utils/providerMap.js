@@ -90,6 +90,7 @@ const DEFAULT_PROVIDER_MAP = {
     "superstream": ["movies_tv"],
     "titan": ["movies_tv"],
     "toonix": ["Anime"],
+    "toonworld4all": ["Anime"],
     "uhdmovies": ["movies_tv"],
     "valkyrie": ["movies_tv"],
     "vaplayer": ["movies_tv"],
