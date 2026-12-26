@@ -795,7 +795,7 @@
         </header>
         <div class="fastload-controls">
           <label for="fastloadCategory">Provider map
-            <select class="form-select" id="fastloadCategory">
+            <select class="form-select" id="fastloadCategory" onchange="window.fastloadMapSelectionChanged && window.fastloadMapSelectionChanged()">
               <option value="all">All maps</option>
               <option value="movies">Movies</option>
               <option value="tv">TV shows</option>

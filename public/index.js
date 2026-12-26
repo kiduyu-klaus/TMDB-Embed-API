@@ -1554,7 +1554,7 @@ function renderEndpoints(endpoints){
 				const progressCell = document.createElement('td');
 				const progressLabel = document.createElement('span');
 				progressLabel.className = 'fastload-progress__label';
-				progressLabel.textContent = result.disabled ? 'Disabled · skipped' : (result.done ? `Complete · ${result.completedCount}/${spec.items.length}` : (result.active ? `Testing · ${result.completedCount}/${spec.items.length}` : `Waiting · ${result.completedCount}/${spec.items.length}`));
+				progressLabel.textContent = result.disabled ? 'Disabled · skipped' : (result.done ? `Complete · ${result.completedCount}/${spec.items.length}` : (result.active ? `Testing · ${result.completedCount}/${spec.items.length}` : `Waiting to check · ${result.completedCount}/${spec.items.length}`));
 				const track = document.createElement('span');
 				track.className = 'fastload-progress__track';
 				track.setAttribute('role','progressbar');
@@ -1622,6 +1622,7 @@ function renderEndpoints(endpoints){
 			status.classList.add('is-error');
 		}
 	}
+	window.fastloadMapSelectionChanged = loadFastloadPreview;
 
 	async function fastloadProvider(provider, category, result, onProgress){
 		const spec = FASTLOAD_SAMPLES[category];
@@ -1709,7 +1710,6 @@ function renderEndpoints(endpoints){
 
 	function bindFastload(){
 		document.getElementById('runFastloadBtn')?.addEventListener('click',runFastload);
-		document.getElementById('fastloadCategory')?.addEventListener('change',loadFastloadPreview);
 	}
 
 	function navTo(id){
