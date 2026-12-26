@@ -46,6 +46,13 @@ var domainCache = { url: BASE_URL, ts: 0 };
 function encodeStreamUrl(raw) {
   try { return new URL(raw).href; } catch { return String(raw || "").replace(/ /g, "%20"); }
 }
+function streamFormat(link) {
+  const haystack = `${(link && link.url) || ""} ${(link && link.meta && link.meta.title) || ""}`;
+  if (/\.mp4(?:[?#\s]|$)/i.test(haystack)) return { format: "mp4", mimeType: "video/mp4" };
+  if (/\.webm(?:[?#\s]|$)/i.test(haystack)) return { format: "webm", mimeType: "video/webm" };
+  if (/\.avi(?:[?#\s]|$)/i.test(haystack)) return { format: "avi", mimeType: "video/x-msvideo" };
+  return { format: "mkv", mimeType: "video/x-matroska" };
+}
 function fetchLatestDomain() {
   return __async(this, null, function* () {
     const now = Date.now();
@@ -475,6 +482,7 @@ function getStreams(tmdbId, type, season, episode) {
 ${formatBytes(link.meta.bytes || 0)}`,
             url: encodeStreamUrl(link.url),
             quality: sourceResult.meta.height ? `${sourceResult.meta.height}p` : void 0,
+            ...streamFormat(link),
             behaviorHints: {
               bingeGroup: `4khdhub-${link.source}`
             }
