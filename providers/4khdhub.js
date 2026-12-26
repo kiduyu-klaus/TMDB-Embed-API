@@ -1,479 +1,490 @@
-const axios = require('axios');
-const cheerio = require('cheerio');
-const { getTmdbApiKey } = require('../utils/tmdbKey');
-
-const PROVIDER = '4khdhub';
-const DISPLAY_NAME = '4KHDHub';
-const DOMAINS_URL = 'https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/domains.json';
-const DEFAULT_MAIN_URL = 'https://4khdhub.one';
-const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
-const HEADERS = {
-    'User-Agent': USER_AGENT,
-    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-    'Accept-Language': 'en-US,en;q=0.9'
+"use strict";
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
 };
-const client = axios.create({
-    timeout: 20000,
-    maxRedirects: 8,
-    headers: HEADERS,
-    validateStatus: status => status >= 200 && status < 400
-});
-
-let domainCache = null;
-let domainCacheTime = 0;
-
-function validHttpUrl(value) {
-    try {
-        const parsed = new URL(value);
-        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-    } catch {
-        return false;
-    }
-}
-
-function fixUrl(value, baseUrl) {
-    if (!value) return '';
-    try {
-        return new URL(value.startsWith('//') ? `https:${value}` : value, baseUrl).href;
-    } catch {
-        return '';
-    }
-}
-
-async function getMainUrl() {
-    if (domainCache && Date.now() - domainCacheTime < 10 * 60 * 1000) return domainCache;
-    try {
-        const response = await client.get(DOMAINS_URL, { timeout: 10000 });
-        domainCache = response.data?.['4khdhub'] || response.data?.n4khdhub || DEFAULT_MAIN_URL;
-    } catch (error) {
-        console.warn(`[4KHDHub] Domain feed unavailable: ${error.message}`);
-        domainCache = DEFAULT_MAIN_URL;
-    }
-    domainCacheTime = Date.now();
-    return domainCache.replace(/\/+$/, '');
-}
-
-function normalizeTitle(value) {
-    return String(value || '')
-        .toLowerCase()
-        .replace(/\b(?:19|20)\d{2}\b/g, ' ')
-        .replace(/\b(?:season|s)\s*0*\d+\b/g, ' ')
-        .replace(/&/g, ' and ')
-        .replace(/[^a-z0-9]+/g, ' ')
-        .replace(/\b(?:the|a|an)\b/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-}
-
-function titleScore(expected, candidate) {
-    const left = normalizeTitle(expected);
-    const right = normalizeTitle(candidate);
-    if (!left || !right) return 0;
-    if (left === right) return 1;
-    const leftWords = new Set(left.split(' '));
-    const rightWords = new Set(right.split(' '));
-    const overlap = [...leftWords].filter(word => rightWords.has(word)).length;
-    return (2 * overlap) / (leftWords.size + rightWords.size);
-}
-
-function extractYear(value) {
-    const match = String(value || '').match(/\b(19\d{2}|20\d{2})\b/);
-    return match ? Number(match[1]) : null;
-}
-
-function parseQuality(...values) {
-    const value = values.filter(Boolean).join(' ');
-    for (const quality of [2160, 1440, 1080, 720, 480, 360]) {
-        if (new RegExp(`\\b${quality}p?\\b`, 'i').test(value)) return `${quality}p`;
-    }
-    if (/\b(?:4k|uhd)\b/i.test(value)) return '2160p';
-    return 'Auto';
-}
-
-function extractLanguages(value) {
-    const supported = new Map([
-        ['english', 'English'], ['hindi', 'Hindi'], ['tamil', 'Tamil'],
-        ['telugu', 'Telugu'], ['kannada', 'Kannada'], ['malayalam', 'Malayalam'],
-        ['bengali', 'Bengali'], ['punjabi', 'Punjabi'], ['marathi', 'Marathi'],
-        ['gujarati', 'Gujarati'], ['urdu', 'Urdu'], ['arabic', 'Arabic'],
-        ['spanish', 'Spanish'], ['french', 'French'], ['german', 'German'],
-        ['korean', 'Korean'], ['japanese', 'Japanese'], ['chinese', 'Chinese'],
-        ['russian', 'Russian'], ['portuguese', 'Portuguese'], ['thai', 'Thai'],
-        ['indonesian', 'Indonesian'], ['turkish', 'Turkish'],
-    ]);
-    const found = [];
-    const pattern = new RegExp(`\\b(${[...supported.keys()].join('|')})\\b`, 'gi');
-    let match;
-    while ((match = pattern.exec(String(value || ''))) !== null) {
-        const language = supported.get(match[1].toLowerCase());
-        if (language && !found.includes(language)) found.push(language);
-    }
-    return found.length ? ` ${found.join(' . ')}` : '';
-}
-
-async function getTmdbDetails(tmdbId, mediaType) {
-    const apiKey = getTmdbApiKey();
-    if (!apiKey) throw new Error('TMDB API key is missing');
-    const type = mediaType === 'movie' ? 'movie' : 'tv';
-    const response = await client.get(`https://api.themoviedb.org/3/${type}/${encodeURIComponent(tmdbId)}`, {
-        params: { api_key: apiKey },
-        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' }
-    });
-    return {
-        title: response.data?.title || response.data?.name || '',
-        originalTitle: response.data?.original_title || response.data?.original_name || '',
-        year: extractYear(response.data?.release_date || response.data?.first_air_date)
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+var __async = (__this, __arguments, generator) => {
+  return new Promise((resolve, reject) => {
+    var fulfilled = (value) => {
+      try {
+        step(generator.next(value));
+      } catch (e) {
+        reject(e);
+      }
     };
+    var rejected = (value) => {
+      try {
+        step(generator.throw(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+    step((generator = generator.apply(__this, __arguments)).next());
+  });
+};
+var BASE_URL = "https://4khdhub.click";
+var TMDB_API_KEY = "439c478a771f35c05022f9feabcca01c";
+var USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36";
+var DOMAINS_URL = "https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/domains.json";
+var domainCache = { url: BASE_URL, ts: 0 };
+function fetchLatestDomain() {
+  return __async(this, null, function* () {
+    const now = Date.now();
+    if (now - domainCache.ts < 36e5)
+      return domainCache.url;
+    try {
+      const response = yield fetch(DOMAINS_URL);
+      const data = yield response.json();
+      if (data && data["4khdhub"]) {
+        domainCache.url = data["4khdhub"];
+        domainCache.ts = now;
+      }
+    } catch (e) {
+    }
+    return domainCache.url;
+  });
 }
-
-async function searchContent(query, details, mediaType, season) {
-    const mainUrl = await getMainUrl();
-    const response = await client.get(`${mainUrl}/`, { params: { s: query } });
-    const $ = cheerio.load(String(response.data));
-    const candidates = [];
-    $('div.card-grid a, div.card-grid-small a').each((_, element) => {
-        const link = $(element);
-        const title = link.find('h3').first().text().trim()
-            || link.attr('title')
-            || link.find('img').attr('alt')
-            || link.text().trim();
-        const url = fixUrl(link.attr('href'), mainUrl);
-        if (!title || !url || /\/(?:category|tag)\//i.test(url)) return;
-        const candidateYear = extractYear(`${title} ${link.find('.movie-card-meta').text()}`);
-        const candidateSeason = String(title).match(/\b(?:season|s)\s*0*(\d+)\b/i);
-        let score = titleScore(details.title, title);
-        if (details.originalTitle && details.originalTitle !== details.title) {
-            score = Math.max(score, titleScore(details.originalTitle, title));
-        }
-        if (details.year && candidateYear === details.year) score += 0.3;
-        if (details.year && candidateYear && candidateYear !== details.year) score -= 0.8;
-        if (mediaType !== 'movie' && candidateSeason && Number(candidateSeason[1]) === Number(season)) score += 0.35;
-        if (mediaType !== 'movie' && candidateSeason && Number(candidateSeason[1]) !== Number(season)) score -= 1;
-        candidates.push({ title, url, score });
-    });
-    return candidates.filter(item => item.score >= 0.65).sort((a, b) => b.score - a.score)[0] || null;
-}
-
-function collectPageLinks(html, pageUrl, mediaType, season, episode) {
-    const $ = cheerio.load(html);
-    const results = [];
-    if (mediaType === 'movie' || !$('div.episodes-list').length) {
-        $('div.download-item a[href]').each((_, element) => {
-            const card = $(element).closest('div.download-item');
-            const cardLanguages = extractLanguages(card.find('span.badge').map((__, badge) => $(badge).text()).get().join(' '));
-            results.push({
-                url: fixUrl($(element).attr('href'), pageUrl),
-                label: `${cardLanguages} ${card.text().replace(/\s+/g, ' ').trim()} ${$(element).text().replace(/\s+/g, ' ').trim()}`.trim()
-            });
+function fetchText(_0) {
+  return __async(this, arguments, function* (url, options = {}) {
+    const retries = options.retries !== void 0 ? options.retries : 2;
+    const delay = options.delay !== void 0 ? options.delay : 1e3;
+    for (let i = 0; i <= retries; i++) {
+      try {
+        const response = yield fetch(url, {
+          headers: __spreadValues({
+            "User-Agent": USER_AGENT
+          }, options.headers)
         });
+        return yield response.text();
+      } catch (err) {
+        console.log(`[4KHDHub] Request failed for ${url}: ${err.message}${i < retries ? `, retrying (${i + 1}/${retries})...` : ""}`);
+      }
+      if (i < retries) {
+        yield new Promise((r) => setTimeout(r, delay * Math.pow(2, i)));
+      }
+    }
+    return null;
+  });
+}
+function getTmdbDetails(tmdbId, type) {
+  return __async(this, null, function* () {
+    const isSeries = type === "series" || type === "tv";
+    const endpoint = isSeries ? "tv" : "movie";
+    const url = `https://api.themoviedb.org/3/${endpoint}/${tmdbId}?api_key=${TMDB_API_KEY}`;
+    console.log(`[4KHDHub] Fetching TMDB details from: ${url}`);
+    try {
+      const response = yield fetch(url);
+      const data = yield response.json();
+      if (isSeries) {
+        return {
+          title: data.name,
+          year: data.first_air_date ? parseInt(data.first_air_date.split("-")[0]) : 0
+        };
+      } else {
+        return {
+          title: data.title,
+          year: data.release_date ? parseInt(data.release_date.split("-")[0]) : 0
+        };
+      }
+    } catch (error) {
+      console.log(`[4KHDHub] TMDB request failed: ${error.message}`);
+      return null;
+    }
+  });
+}
+function atob(input) {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+  let str = String(input).replace(/=+$/, "");
+  if (str.length % 4 === 1) {
+    throw new Error("'atob' failed: The string to be decoded is not correctly encoded.");
+  }
+  let output = "";
+  for (let bc = 0, bs, buffer, i = 0; buffer = str.charAt(i++); ~buffer && (bs = bc % 4 ? bs * 64 + buffer : buffer, bc++ % 4) ? output += String.fromCharCode(255 & bs >> (-2 * bc & 6)) : 0) {
+    buffer = chars.indexOf(buffer);
+  }
+  return output;
+}
+function rot13Cipher(str) {
+  return str.replace(/[a-zA-Z]/g, function(c) {
+    return String.fromCharCode((c <= "Z" ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26);
+  });
+}
+function levenshteinDistance(s, t) {
+  if (s === t)
+    return 0;
+  const n = s.length;
+  const m = t.length;
+  if (n === 0)
+    return m;
+  if (m === 0)
+    return n;
+  const d = [];
+  for (let i = 0; i <= n; i++) {
+    d[i] = [];
+    d[i][0] = i;
+  }
+  for (let j = 0; j <= m; j++) {
+    d[0][j] = j;
+  }
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      const cost = s.charAt(i - 1) === t.charAt(j - 1) ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+    }
+  }
+  return d[n][m];
+}
+function parseBytes(val) {
+  if (typeof val === "number")
+    return val;
+  if (!val)
+    return 0;
+  const match = val.match(/^([0-9.]+)\s*([a-zA-Z]+)$/);
+  if (!match)
+    return 0;
+  const num = parseFloat(match[1]);
+  const unit = match[2].toLowerCase();
+  let multiplier = 1;
+  if (unit.indexOf("k") === 0)
+    multiplier = 1024;
+  else if (unit.indexOf("m") === 0)
+    multiplier = 1024 * 1024;
+  else if (unit.indexOf("g") === 0)
+    multiplier = 1024 * 1024 * 1024;
+  else if (unit.indexOf("t") === 0)
+    multiplier = 1024 * 1024 * 1024 * 1024;
+  return num * multiplier;
+}
+function formatBytes(val) {
+  if (val === 0)
+    return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB", "TB"];
+  let i = Math.floor(Math.log(val) / Math.log(k));
+  if (i < 0)
+    i = 0;
+  return parseFloat((val / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+}
+var cheerio = require("cheerio-without-node-native");
+function fetchPageUrl(name, year, isSeries) {
+  return __async(this, null, function* () {
+    const domain = yield fetchLatestDomain();
+    const searchUrl = `${domain}/?s=${encodeURIComponent(name + " " + year)}`;
+    console.log(`[4KHDHub] Search Request URL: ${searchUrl}`);
+    const html = yield fetchText(searchUrl);
+    if (!html) {
+      console.log("[4KHDHub] Search failed: No HTML response");
+      return null;
+    }
+    const $ = cheerio.load(html);
+    const targetType = isSeries ? "Series" : "Movies";
+    console.log(`[4KHDHub] Parsing search results for type: ${targetType}`);
+    const matchingCards = $(".movie-card").filter((_, el) => {
+      const hasFormat = $(el).find(`.movie-card-format:contains("${targetType}")`).length > 0;
+      if (!hasFormat) {
+      }
+      return hasFormat;
+    }).filter((_, el) => {
+      const metaText = $(el).find(".movie-card-meta").text();
+      const movieCardYear = parseInt(metaText);
+      const yearMatch = !isNaN(movieCardYear) && Math.abs(movieCardYear - year) <= 1;
+      if (!yearMatch) {
+        console.log(`[4KHDHub] Skip: Year mismatch (${movieCardYear} vs ${year}) - ${$(el).find(".movie-card-title").text().trim()}`);
+      }
+      return yearMatch;
+    }).filter((_, el) => {
+      const movieCardTitle = $(el).find(".movie-card-title").text().replace(/\[.*?]/g, "").trim();
+      const distance = levenshteinDistance(movieCardTitle.toLowerCase(), name.toLowerCase());
+      const match = distance < 5;
+      console.log(`[4KHDHub] Checking: "${movieCardTitle}" (Dist: ${distance}) vs "${name}"`);
+      return match;
+    }).map((_, el) => {
+      let href = $(el).attr("href");
+      if (href && !href.startsWith("http")) {
+        href = domain + (href.startsWith("/") ? "" : "/") + href;
+      }
+      return href;
+    }).get();
+    if (matchingCards.length === 0) {
+      console.log("[4KHDHub] No matching cards found after filtering");
     } else {
-        $('div.episodes-list div.season-item').each((_, seasonElement) => {
-            const seasonText = $(seasonElement).find('div.episode-number').first().text();
-            const seasonMatch = seasonText.match(/S?0*(\d+)/i);
-            if (!seasonMatch || Number(seasonMatch[1]) !== Number(season)) return;
-            const seasonLanguageText = $(seasonElement).find('div.episode-header span.badge').map((__, badge) => $(badge).text()).get().join(' ')
-                || $(seasonElement).find('div.episode-header').first().text();
-            $(seasonElement).find('div.episode-download-item').each((__, episodeElement) => {
-                const episodeText = $(episodeElement).find('div.episode-file-info span.badge-psa').text()
-                    || $(episodeElement).text();
-                const episodeMatch = episodeText.match(/(?:episode|e)[-\s_]*0*(\d+)/i);
-                if (!episodeMatch || Number(episodeMatch[1]) !== Number(episode)) return;
-                $(episodeElement).find('a[href]').each((___, linkElement) => {
-                    const episodeDetails = $(episodeElement).text().replace(/\s+/g, ' ').trim();
-                    results.push({
-                        url: fixUrl($(linkElement).attr('href'), pageUrl),
-                        label: `${extractLanguages(seasonLanguageText)} ${seasonLanguageText} ${episodeDetails} ${$(linkElement).text().replace(/\s+/g, ' ').trim()}`.trim()
-                    });
-                });
-            });
-        });
+      console.log(`[4KHDHub] Found ${matchingCards.length} matching cards`);
     }
-    const seen = new Set();
-    return results.filter(item => item.url && !seen.has(item.url) && seen.add(item.url));
+    return matchingCards.length > 0 ? matchingCards[0] : null;
+  });
 }
-
-function decodeRedirectPayload(html) {
-    const regex = /s\('o','([A-Za-z0-9+/=]+)'|ck\('_wp_http_\d+','([^']+)'/g;
-    let combined = '';
-    let match;
-    while ((match = regex.exec(html)) !== null) combined += match[1] || match[2] || '';
-    if (!combined) return null;
-    const first = Buffer.from(combined, 'base64').toString('utf8');
-    const second = Buffer.from(first, 'base64').toString('utf8');
-    const rotated = second.replace(/[A-Za-z]/g, char => {
-        const base = char <= 'Z' ? 65 : 97;
-        return String.fromCharCode(((char.charCodeAt(0) - base + 13) % 26) + base);
-    });
-    return JSON.parse(Buffer.from(rotated, 'base64').toString('utf8'));
-}
-
-async function resolveRedirect(url) {
+var cheerio2 = require("cheerio-without-node-native");
+function resolveRedirectUrl(redirectUrl) {
+  return __async(this, null, function* () {
+    if (redirectUrl.includes("hubcloud.") || redirectUrl.includes("hubdrive.")) {
+      return redirectUrl;
+    }
+    const redirectHtml = yield fetchText(redirectUrl);
+    if (!redirectHtml)
+      return redirectUrl;
     try {
-        const response = await client.get(url);
-        const payload = decodeRedirectPayload(String(response.data));
-        if (!payload) return '';
-        if (payload.o) return Buffer.from(payload.o, 'base64').toString('utf8').trim();
-        if (payload.data && payload.blog_url) {
-            const data = Buffer.from(payload.data, 'base64').toString('utf8').trim();
-            const resolved = await client.get(`${payload.blog_url}?re=${encodeURIComponent(data)}`);
-            const $ = cheerio.load(String(resolved.data));
-            return $('body').text().trim() || String(resolved.data).trim();
-        }
-    } catch (error) {
-        console.warn(`[4KHDHub] Redirect resolution failed: ${error.message}`);
+      const redirectDataMatch = redirectHtml.match(/'o','(.*?)'/);
+      if (!redirectDataMatch)
+        return redirectUrl;
+      const step1 = atob(redirectDataMatch[1]);
+      const step2 = atob(step1);
+      const step3 = rot13Cipher(step2);
+      const step4 = atob(step3);
+      const redirectData = JSON.parse(step4);
+      if (redirectData && redirectData.o) {
+        return atob(redirectData.o);
+      }
+    } catch (e) {
+      console.log(`[4KHDHub] Error resolving redirect: ${e.message}`);
     }
-    return '';
+    return redirectUrl;
+  });
 }
-
-function isDirectMedia(url, label = '') {
-    if (!validHttpUrl(url)) return false;
-    const parsed = new URL(url);
-    const text = decodeURIComponent(`${parsed.pathname}${parsed.search} ${label}`).toLowerCase();
-    if (/\.zip(?:$|[?&])/.test(text) || /(?:telegram|ampproject|bloggingvector)/i.test(parsed.hostname)) return false;
-    return /\.(?:m3u8|mp4|mkv|webm)(?:$|[?&#])/i.test(text)
-        || /(?:r2\.dev|r2\.cloudflarestorage\.com|fsl-buckets|fukggl|gigabytes|oreao-cdn)/i.test(parsed.hostname);
-}
-
-function buildStream(label, url, referer = '', contentType = '') {
-    const quality = parseQuality(label, decodeURIComponent(url));
-    const pathname = new URL(url).pathname.toLowerCase();
-    const isHls = pathname.endsWith('.m3u8');
-    const isMkv = pathname.endsWith('.mkv') || /\.mkv\b/i.test(label);
-    const normalizedType = String(contentType || '').split(';')[0].toLowerCase();
-    return {
-        name: `${DISPLAY_NAME} ${quality}`,
-        title: `${DISPLAY_NAME} - ${quality}${label ? ` - ${label}` : ''}`,
-        url,
-        quality,
-        language: extractLanguages(label) || ' English . Hindi',
-        provider: PROVIDER,
-        type: isHls ? 'hls' : 'direct',
-        // Only links whose origin confirmed a media content type reach here.
-        verified: !!contentType,
-        mimeType: normalizedType || (isHls ? 'application/vnd.apple.mpegurl'
-            : (isMkv ? 'video/x-matroska' : 'video/mp4')),
-        subtitles: [],
-        headers: {
-            'User-Agent': USER_AGENT,
-            ...(referer ? { Referer: referer } : {})
-        }
+function extractSourceResults($, el) {
+  return __async(this, null, function* () {
+    const localHtml = $(el).html();
+    const sizeMatch = localHtml.match(/([\d.]+ ?[GM]B)/);
+    const heightMatch = localHtml.match(/\d{3,}p/);
+    const title = $(el).find(".file-title, .episode-file-title").text().trim();
+    let height = heightMatch ? parseInt(heightMatch[0]) : 0;
+    if (height === 0 && (title.includes("4K") || title.includes("4k") || localHtml.includes("4K") || localHtml.includes("4k"))) {
+      height = 2160;
+    }
+    const meta = {
+      bytes: sizeMatch ? parseBytes(sizeMatch[1]) : 0,
+      height,
+      title
     };
-}
-
-// Upstream button labels and CDN hostnames change often (the site renamed
-// "FSL Server" to "ZipDisk Server" and moved behind workers.dev hosts), so a
-// candidate link is only trusted once the origin confirms it actually serves
-// media. Returns the confirmed content type, or null when it does not.
-async function probeDirectMedia(url, referer = '') {
-    if (!validHttpUrl(url)) return null;
-    const headers = { 'User-Agent': USER_AGENT, ...(referer ? { Referer: referer } : {}) };
-    let response;
-    try {
-        response = await client.head(url, { headers, timeout: 15000 });
-    } catch {
-        // Some origins reject HEAD; fall back to a single-byte range read.
-        try {
-            response = await client.get(url, {
-                headers: { ...headers, Range: 'bytes=0-0' },
-                responseType: 'stream', timeout: 15000, validateStatus: () => true
-            });
-            response.data.destroy();
-        } catch {
-            return null;
+    const hblinksLink = $(el).find("a").filter((_, a) => {
+      const href = $(a).attr("href") || "";
+      return href.includes("hblinks") || href.includes("hubstream.dad");
+    }).attr("href");
+    if (hblinksLink) {
+      return { url: new URL(hblinksLink, BASE_URL).toString(), meta, extractor: "hblinks" };
+    }
+    const hubCloudLink = $(el).find("a").filter((_, a) => {
+      const text = $(a).text();
+      const href = $(a).attr("href") || "";
+      return text.includes("HubCloud") || href.includes("hubcloud.") || href.includes("hubcloud/");
+    }).attr("href");
+    if (hubCloudLink) {
+      const resolved = yield resolveRedirectUrl(hubCloudLink);
+      return { url: resolved, meta };
+    }
+    const hubDriveLink = $(el).find("a").filter((_, a) => {
+      const text = $(a).text();
+      const href = $(a).attr("href") || "";
+      return text.includes("HubDrive") || href.includes("hubdrive.") || href.includes("hubdrive/");
+    }).attr("href");
+    if (hubDriveLink) {
+      const resolvedDrive = yield resolveRedirectUrl(hubDriveLink);
+      if (resolvedDrive) {
+        const hubDriveHtml = yield fetchText(resolvedDrive);
+        if (hubDriveHtml) {
+          const $2 = cheerio2.load(hubDriveHtml);
+          const innerCloudLink = $2('a:contains("HubCloud")').attr("href") || $2("a").filter((_, a) => {
+            const text = $2(a).text();
+            const href = $2(a).attr("href") || "";
+            return text.includes("HubCloud") || href.includes("hubcloud.") || href.includes("hubcloud/");
+          }).attr("href");
+          if (innerCloudLink) {
+            return { url: innerCloudLink, meta };
+          }
         }
+      }
     }
-    if (!response || response.status < 200 || response.status >= 300) return null;
-    const contentType = String(response.headers['content-type'] || '').split(';')[0].toLowerCase();
-    if (!contentType) return null;
-    const isMedia = /^(video\/|audio\/|application\/(?:vnd\.apple\.mpegurl|x-mpegurl|octet-stream|mp4))/i.test(contentType)
-        || /mpegurl|matroska|mp4|webm/i.test(contentType);
-    if (!isMedia) return null;
-    if (/text\/html|application\/json/i.test(contentType)) return null;
-    return { contentType, headers: response.headers };
+    return null;
+  });
 }
-
-function pixeldrainMediaUrls(html, pageUrl) {
-    const $ = cheerio.load(html);
-    const urls = [];
-    $('meta[property]').each((_, element) => {
-        if (!['og:video', 'og:video:url', 'og:video:secure_url'].includes($(element).attr('property'))) return;
-        const url = fixUrl($(element).attr('content'), pageUrl);
-        if (validHttpUrl(url)) urls.push(url);
-    });
-    return [...new Set(urls)];
-}
-
-async function resolvePixeldrain(url, label, referer, http = client) {
-    let mediaUrls;
-    if (/\/api\/file\//i.test(new URL(url).pathname)) mediaUrls = [url];
-    else {
-        const page = await http.get(url, { headers: { Referer: referer || url } });
-        mediaUrls = pixeldrainMediaUrls(String(page.data), url);
-        console.log('[4KHDHub] Pixeldrain metadata', { candidates: mediaUrls.length });
-    }
-    const settled = await Promise.allSettled(mediaUrls.map(async mediaUrl => {
-        let response;
-        const headers = { 'User-Agent': USER_AGENT, Referer: url };
-        try {
-            response = await http.head(mediaUrl, { headers });
-        } catch {
-            // Some hosts do not support HEAD. Read headers only, never the full video.
-            response = await http.get(mediaUrl, { headers: { ...headers, Range: 'bytes=0-0' }, responseType: 'stream', validateStatus: () => true });
-            response.data.destroy();
-            if (response.status < 200 || response.status >= 300) return null;
-        }
-        const responseHeaders = { ...response.headers };
-        delete responseHeaders['set-cookie'];
-        const stream = buildStream(`${label} - Pixeldrain`, mediaUrl, url);
-        stream.verified = true;
-        stream.responseHeaders = responseHeaders;
-        const contentType = String(responseHeaders['content-type'] || '').split(';')[0];
-        if (/text\/html|application\/json/i.test(contentType)) return null;
-        if (/^(video\/|application\/(?:vnd\.apple\.mpegurl|x-mpegurl))/.test(contentType)) stream.mimeType = contentType;
-        console.log('[4KHDHub] Pixeldrain media response', { status: response.status, contentType, contentLength: responseHeaders['content-length'], acceptRanges: responseHeaders['accept-ranges'] });
-        return stream;
-    }));
-    return settled.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
-}
-
-async function resolveHubcloud(url, label, referer) {
-    let entryUrl = url;
-    let response = await client.get(entryUrl, { headers: { Referer: referer || url } });
-    let $ = cheerio.load(String(response.data));
-    if (!/hubcloud\.php/i.test(entryUrl)) {
-        const download = $('#download').attr('href');
-        if (!download) return [];
-        entryUrl = fixUrl(download, entryUrl);
-        response = await client.get(entryUrl, { headers: { Referer: url } });
-        $ = cheerio.load(String(response.data));
-    }
-    const header = $('div.card-header').first().text().replace(/\s+/g, ' ').trim();
-    const size = $('i#size').first().text().trim();
+function extractHubCloud(hubCloudUrl, baseMeta) {
+  return __async(this, null, function* () {
+    if (!hubCloudUrl)
+      return [];
+    const redirectHtml = yield fetchText(hubCloudUrl, { headers: { Referer: hubCloudUrl } });
+    if (!redirectHtml)
+      return [];
+    const redirectUrlMatch = redirectHtml.match(/var url ?= ?'(.*?)'/);
+    if (!redirectUrlMatch)
+      return [];
+    const finalLinksUrl = redirectUrlMatch[1];
+    const linksHtml = yield fetchText(finalLinksUrl, { headers: { Referer: hubCloudUrl } });
+    if (!linksHtml)
+      return [];
+    const $ = cheerio2.load(linksHtml);
     const results = [];
-    const pixelJobs = [];
-    const directJobs = [];
-    $('a.btn[href]').each((_, element) => {
-        const link = fixUrl($(element).attr('href'), entryUrl);
-        const text = $(element).text().replace(/\s+/g, ' ').trim();
-        const lower = text.toLowerCase();
-        if (!link || /telegram/.test(lower)) return;
-        let host = '';
-        try { host = new URL(link).hostname; } catch { return; }
-        if (/(^|\.)pixeldrain\.(dev|com)$/i.test(host)) {
-            pixelJobs.push(resolvePixeldrain(link, `${label} - ${text} ${header} ${size}`.trim(), entryUrl));
-            return;
-        }
-        if (isDirectMedia(link, `${text} ${header}`) || /(?:download file|fsl|zipdisk|s3 server|mega server|pdl server|buzzserver|10gbps)/i.test(text)) {
-            directJobs.push((async () => {
-                // Only trust the link once the origin confirms it serves media.
-                const probe = await probeDirectMedia(link, entryUrl);
-                if (!probe) {
-                    console.log('[4KHDHub] Candidate link is not direct media, skipped', { host, text });
-                    return null;
-                }
-                console.log('[4KHDHub] Direct media confirmed', { host, contentType: probe.contentType });
-                return buildStream(`${label} - ${text} ${header} ${size}`.trim(), link, entryUrl, probe.contentType);
-            })());
-        }
+    const sizeText = $("#size").text();
+    const titleText = $("title").text().trim();
+    const currentMeta = __spreadProps(__spreadValues({}, baseMeta), {
+      bytes: parseBytes(sizeText) || baseMeta.bytes,
+      title: titleText || baseMeta.title
     });
-    const pixels = await Promise.allSettled(pixelJobs);
-    for (const result of pixels) {
-        if (result.status === 'rejected') console.warn('[4KHDHub] Pixeldrain page unavailable', {
-            status: result.reason?.response?.status || null,
-            code: result.reason?.code || 'EXTRACTION_FAILED'
+    $("a").each((_, el) => {
+      const text = $(el).text().trim();
+      const href = $(el).attr("href");
+      if (!href)
+        return;
+      if (text.includes("10Gbps") || text.includes("PixelServer") || href.includes("hubcloud.cx")) {
+        results.push({
+          source: "HubCloud 10Gbps",
+          url: href,
+          meta: currentMeta
         });
-    }
-    const direct = (await Promise.allSettled(directJobs))
-        .flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
-    return direct.concat(pixels.flatMap(result => result.status === 'fulfilled' ? result.value : []));
+      } else if (text.includes("Download File") || href.includes("r2.dev")) {
+        results.push({
+          source: "Direct R2",
+          url: href,
+          meta: currentMeta
+        });
+      } else if (text.includes("ZipDisk") || href.includes("workers.dev")) {
+        results.push({
+          source: "ZipDisk Server",
+          url: href,
+          meta: currentMeta
+        });
+      } else if (text.includes("FSL")) {
+        results.push({
+          source: "FSL",
+          url: href,
+          meta: currentMeta
+        });
+      }
+    });
+    return results;
+  });
 }
-
-async function resolveLink(rawUrl, label, referer = '', depth = 0) {
-    if (!rawUrl || depth > 4) return [];
-    let url = rawUrl;
-    if (/[?&]id=/i.test(url)) url = await resolveRedirect(url) || url;
-    if (!validHttpUrl(url)) return [];
-    const hostname = new URL(url).hostname.toLowerCase();
+function extractHblinks(hblinksUrl, baseMeta, depth = 0) {
+  return __async(this, null, function* () {
+    if (!hblinksUrl || depth > 2)
+      return [];
     try {
-        if (/(^|\.)pixeldrain\.(dev|com)$/i.test(hostname)) return await resolvePixeldrain(url, label, referer);
-        if (isDirectMedia(url, label)) {
-            const probe = await probeDirectMedia(url, referer);
-            return probe ? [buildStream(label, url, referer, probe.contentType)] : [];
-        }
-        if (hostname.includes('hubdrive')) {
-            const response = await client.get(url);
-            const $ = cheerio.load(String(response.data));
-            const next = $('a.btn.btn-primary.btn-user.btn-success1.m-1').attr('href');
-            return next ? resolveLink(fixUrl(next, url), `${label} - HubDrive`, url, depth + 1) : [];
-        }
-        if (hostname.includes('hubcloud')) return resolveHubcloud(url, label, referer);
-        if (hostname.includes('hubcdn')) {
-            const response = await client.get(url, { headers: { Referer: referer || url } });
-            const html = String(response.data);
-            const encoded = html.match(/r=([A-Za-z0-9+/=]+)/)?.[1]
-                || html.match(/reurl\s*=\s*"([^"]+)"/)?.[1]?.split('?r=').pop();
-            if (!encoded) return [];
-            const decoded = Buffer.from(encoded, 'base64').toString('utf8').split('link=').pop();
-            return validHttpUrl(decoded) ? [buildStream(`${label} - HubCDN`, decoded, url)] : [];
-        }
-        if (hostname.includes('hblinks')) {
-            const response = await client.get(url);
-            const $ = cheerio.load(String(response.data));
-            const nested = [];
-            $('h3 a[href], h5 a[href], div.entry-content p a[href]').each((_, element) => {
-                const link = fixUrl($(element).attr('href'), url);
-                if (link) nested.push(link);
-            });
-            const settled = await Promise.allSettled(
-                [...new Set(nested)].map(link => resolveLink(link, `${label} - HBLinks`, url, depth + 1))
-            );
-            return settled.flatMap(result => result.status === 'fulfilled' ? result.value : []);
-        }
-    } catch (error) {
-        console.warn(`[4KHDHub] ${hostname} extraction failed: ${error.message}`);
-    }
-    return [];
-}
-
-async function get4KHDHubStreams(tmdbId, mediaType = 'movie', season = null, episode = null) {
-    const type = mediaType === 'movie' ? 'movie' : 'tv';
-    if (type === 'tv' && (!season || !episode)) return [];
-    try {
-        const details = await getTmdbDetails(tmdbId, type);
-        if (!details.title) return [];
-        let match = await searchContent(details.title, details, type, season);
-        if (!match && details.originalTitle && details.originalTitle !== details.title) {
-            match = await searchContent(details.originalTitle, details, type, season);
-        }
-        if (!match) {
-            console.log(`[4KHDHub] No confident match for ${type} TMDB ${tmdbId}`);
-            return [];
-        }
-
-        const response = await client.get(match.url);
-        const links = collectPageLinks(String(response.data), match.url, type, season, episode);
-        console.log(`[4KHDHub] Matched title; detected ${links.length} source links`);
-        const settled = await Promise.allSettled(
-            links.map(item => resolveLink(item.url, item.label || DISPLAY_NAME, match.url))
-        );
-        const streams = settled.flatMap(result => result.status === 'fulfilled' ? result.value : []);
-        const seen = new Set();
-        const unique = streams
-            .filter(stream => validHttpUrl(stream.url) && !seen.has(stream.url) && seen.add(stream.url))
-            // Keep only links whose origin confirmed they serve media. The old
-            // filter keyed on "fsl" in the title or a pixeldrain hostname, which
-            // silently dropped every link once the site renamed its servers.
-            .filter(stream => stream.verified === true)
-            .sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));
-        console.log(`[4KHDHub] Returning ${unique.length} streams`);
-        return unique;
-    } catch (error) {
-        console.error(`[4KHDHub] Provider failed: ${error.message}`);
+      const html = yield fetchText(hblinksUrl, { headers: { Referer: hblinksUrl } });
+      if (!html)
         return [];
+      const $ = cheerio2.load(html);
+      const links = [...new Set($("h3 a, h5 a, div.entry-content p a, div.entry-content a").map((_, el) => $(el).attr("href")).get().filter(Boolean))];
+      const results = [];
+      for (const rawLink of links) {
+        try {
+          const absoluteLink = new URL(rawLink, hblinksUrl).toString();
+          const resolvedLink = yield resolveRedirectUrl(absoluteLink);
+          const link = resolvedLink || absoluteLink;
+          const hostname = new URL(link).hostname.toLowerCase();
+          if (hostname.includes("hblinks") || hostname.includes("hubstream.dad")) {
+            const nestedResults = yield extractHblinks(link, baseMeta, depth + 1);
+            results.push(...nestedResults);
+          } else if (hostname.includes("hubcloud")) {
+            const cloudResults = yield extractHubCloud(link, baseMeta);
+            results.push(...cloudResults);
+          } else if (hostname.includes("hubdrive")) {
+            const driveHtml = yield fetchText(link, { headers: { Referer: hblinksUrl } });
+            if (driveHtml) {
+              const $drive = cheerio2.load(driveHtml);
+              const cloudLink = $drive("a").filter((_, a) => {
+                const text = $drive(a).text();
+                const href = $drive(a).attr("href") || "";
+                return text.includes("HubCloud") || href.includes("hubcloud.") || href.includes("hubcloud/");
+              }).attr("href");
+              if (cloudLink) {
+                const absoluteCloudLink = new URL(cloudLink, link).toString();
+                const cloudResults = yield extractHubCloud(absoluteCloudLink, baseMeta);
+                results.push(...cloudResults);
+              }
+            }
+          } else if (/\.(m3u8|mpd|mp4|mkv)(?:$|\?)/i.test(link)) {
+            results.push({ source: "Hblinks Direct", url: link, meta: baseMeta });
+          }
+        } catch (e) {
+        }
+      }
+      return results;
+    } catch (e) {
+      return [];
     }
+  });
 }
-
-module.exports = {
-    get4KHDHubStreams,
-    _test: { normalizeTitle, titleScore, collectPageLinks, decodeRedirectPayload, parseQuality, extractLanguages, buildStream, isDirectMedia, pixeldrainMediaUrls, resolvePixeldrain }
-};
+var cheerio3 = require("cheerio-without-node-native");
+function getStreams(tmdbId, type, season, episode) {
+  return __async(this, null, function* () {
+    const tmdbDetails = yield getTmdbDetails(tmdbId, type);
+    if (!tmdbDetails)
+      return [];
+    const { title, year } = tmdbDetails;
+    console.log(`[4KHDHub] Search: ${title} (${year})`);
+    const isSeries = type === "series" || type === "tv";
+    const pageUrl = yield fetchPageUrl(title, year, isSeries);
+    if (!pageUrl) {
+      console.log("[4KHDHub] Page not found");
+      return [];
+    }
+    console.log(`[4KHDHub] Found page: ${pageUrl}`);
+    const html = yield fetchText(pageUrl);
+    if (!html)
+      return [];
+    const $ = cheerio3.load(html);
+    const itemsToProcess = [];
+    if (isSeries && season && episode) {
+      const seasonStr = "S" + String(season).padStart(2, "0");
+      const episodeStr = "Episode-" + String(episode).padStart(2, "0");
+      $(".episode-item").each((_, el) => {
+        if ($(".episode-title", el).text().includes(seasonStr)) {
+          const downloadItems = $(".episode-download-item", el).filter((_2, item) => $(item).text().includes(episodeStr));
+          downloadItems.each((_2, item) => {
+            itemsToProcess.push(item);
+          });
+        }
+      });
+    } else {
+      $(".download-item").each((_, el) => {
+        itemsToProcess.push(el);
+      });
+    }
+    console.log(`[4KHDHub] Processing ${itemsToProcess.length} items`);
+    const streamPromises = itemsToProcess.map((item) => __async(this, null, function* () {
+      try {
+        const sourceResult = yield extractSourceResults($, item);
+        if (sourceResult && sourceResult.url) {
+          console.log(`[4KHDHub] Extracting from ${sourceResult.extractor === "hblinks" ? "Hblinks" : "HubCloud"}: ${sourceResult.url}`);
+          let extractedLinks;
+          if (sourceResult.extractor === "hblinks") {
+            extractedLinks = yield extractHblinks(sourceResult.url, sourceResult.meta);
+          } else {
+            extractedLinks = yield extractHubCloud(sourceResult.url, sourceResult.meta);
+          }
+          return extractedLinks.map((link) => ({
+            name: `4KHDHub - ${link.source}${sourceResult.meta.height ? ` ${sourceResult.meta.height}p` : ""}`,
+            title: `${link.meta.title}
+${formatBytes(link.meta.bytes || 0)}`,
+            url: link.url,
+            quality: sourceResult.meta.height ? `${sourceResult.meta.height}p` : void 0,
+            behaviorHints: {
+              bingeGroup: `4khdhub-${link.source}`
+            }
+          }));
+        }
+        return [];
+      } catch (err) {
+        console.log(`[4KHDHub] Item processing error: ${err.message}`);
+        return [];
+      }
+    }));
+    const results = yield Promise.all(streamPromises);
+    return results.reduce((acc, val) => acc.concat(val), []);
+  });
+}
+module.exports = { get4KHDHubStreams: getStreams, getStreams };
