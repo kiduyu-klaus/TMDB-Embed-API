@@ -802,12 +802,21 @@
               <option value="anime">Anime TV shows</option>
             </select>
           </label>
+          <label for="fastloadCheckCount">Checks per provider
+            <select class="form-select" id="fastloadCheckCount">
+              <option value="5" selected>5 checks</option>
+              <option value="4">4 checks</option>
+              <option value="3">3 checks</option>
+              <option value="2">2 checks</option>
+              <option value="1">1 check</option>
+            </select>
+          </label>
           <button class="btn primary" id="runFastloadBtn" type="button">
             <i class="bi bi-play-fill" aria-hidden="true"></i><span>Check fast load</span>
           </button>
           <span id="fastloadStatus" class="fastload-status" role="status" aria-live="polite">Choose a map and start the benchmark.</span>
         </div>
-        <p class="fastload-note">Enabled providers assigned to the selected map are shown and tested with five sequential requests. Progress is shown per provider; when checks finish, providers are ranked by average successful response time.</p>
+        <p class="fastload-note">Each run randomly selects the chosen number of distinct IDs from each category’s five-title list and uses the same selected IDs for every provider in that category. Progress is shown per provider; providers returning no streams are omitted from the completed rankings.</p>
         <div id="fastloadResults" class="fastload-results" aria-live="polite"></div>
       </section>
       <section id="panel-logs" class="panel">

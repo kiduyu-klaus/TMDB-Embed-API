@@ -1471,6 +1471,22 @@ function renderEndpoints(endpoints){
 	};
 	const FASTLOAD_CATEGORY_ORDER = ['movies','tv','anime'];
 	let fastloadRunning = false;
+	let fastloadSelectedItems = null;
+
+	function fastloadCheckCount(){
+		const input = document.getElementById('fastloadCheckCount');
+		const count = Number(input && input.value || 5);
+		return Number.isInteger(count) && count >= 1 && count <= 5 ? count : 5;
+	}
+
+	function pickFastloadItems(items, count){
+		const shuffled = items.slice();
+		for(let index=shuffled.length-1;index>0;index--){
+			const other = Math.floor(Math.random()*(index+1));
+			[shuffled[index],shuffled[other]] = [shuffled[other],shuffled[index]];
+		}
+		return shuffled.slice(0,Math.min(count,shuffled.length));
+	}
 
 	function fastloadCategoriesFor(provider, map){
 		const name = String(provider.name || '').toLowerCase();
@@ -1485,9 +1501,10 @@ function renderEndpoints(endpoints){
 		return result;
 	}
 
-	function makeFastloadResult(provider, category){
+	function makeFastloadResult(provider, category, selectedItems){
+		const items = Array.isArray(selectedItems) ? selectedItems : null;
 		return {
-			name:provider.name, provider, category, samples:Array(FASTLOAD_SAMPLES[category].items.length).fill(null),
+			name:provider.name, provider, category, items, samples:Array(items ? items.length : fastloadCheckCount()).fill(null),
 			elapsedTotal:0, successCount:0, streamCount:0, completedCount:0,
 			active:false, done:false, disabled:provider.enabled === false
 		};
@@ -1499,7 +1516,8 @@ function renderEndpoints(endpoints){
 		root.replaceChildren();
 		FASTLOAD_CATEGORY_ORDER.filter(category => Object.prototype.hasOwnProperty.call(groups, category)).forEach(category=>{
 			const spec = FASTLOAD_SAMPLES[category];
-			const results = groups[category].slice();
+			const allResults = groups[category].slice();
+			const results = sortComplete ? allResults.filter(result=>result.streamCount > 0) : allResults;
 			if(sortComplete) results.sort((a,b)=>{
 				const avgA = a.successCount ? a.elapsedTotal / a.successCount : Infinity;
 				const avgB = b.successCount ? b.elapsedTotal / b.successCount : Infinity;
@@ -1513,13 +1531,19 @@ function renderEndpoints(endpoints){
 			heading.textContent = spec.label;
 			const progress = document.createElement('span');
 			const completed = groups[category].filter(result=>result.done).length;
-			progress.textContent = `${completed}/${totals[category] || 0} providers complete · ${spec.items.map(item=>item.id).join(', ')}`;
+			const selectedItems = fastloadSelectedItems && fastloadSelectedItems[category];
+			const sampleDescription = selectedItems
+				? `IDs: ${selectedItems.map(item=>item.id).join(', ')}`
+				: `Random ${fastloadCheckCount()} of ${spec.items.map(item=>item.id).join(', ')}`;
+			progress.textContent = `${completed}/${totals[category] || 0} providers complete · ${sampleDescription}`;
 			header.append(heading, progress);
 			section.appendChild(header);
 			if(!results.length){
 				const empty = document.createElement('div');
 				empty.className = 'fastload-empty';
-				empty.textContent = 'No providers are assigned to this map.';
+				empty.textContent = sortComplete && allResults.length
+					? 'No providers returned streams for the selected sample IDs.'
+					: 'No enabled providers are assigned to this map.';
 				section.appendChild(empty);
 				root.appendChild(section);
 				return;
@@ -1536,6 +1560,7 @@ function renderEndpoints(endpoints){
 			thead.appendChild(headerRow);
 			const tbody = document.createElement('tbody');
 			results.forEach((result,index)=>{
+				const checkCount = result.samples.length;
 				const row = document.createElement('tr');
 				const rank = document.createElement('td'); rank.textContent = sortComplete ? String(index+1) : '—';
 				const name = document.createElement('td'); name.textContent = result.name;
@@ -1545,26 +1570,29 @@ function renderEndpoints(endpoints){
 					? `${Math.round(result.elapsedTotal/result.successCount)} ms`
 					: (result.disabled ? 'Disabled' : (result.done ? 'No successful samples' : '—'));
 				const checks = document.createElement('td');
-				checks.className = result.done && result.successCount < spec.items.length && !result.disabled ? 'fastload-errors' : '';
-				checks.textContent = result.disabled ? '—' : `${result.successCount}/${spec.items.length}`;
+				checks.className = result.done && result.successCount < checkCount && !result.disabled ? 'fastload-errors' : '';
+				checks.textContent = result.disabled ? '—' : `${result.successCount}/${checkCount}`;
 				const streamCount = document.createElement('td'); streamCount.textContent = String(result.streamCount);
 				const timings = document.createElement('td');
 				timings.textContent = result.samples.map(sample=>sample ? (sample.ok ? String(sample.elapsedMs) : '×') : '—').join(' · ');
-				timings.title = result.samples.map((sample,i)=>sample ? `${spec.items[i].title}: ${sample.ok ? `${sample.elapsedMs} ms, ${sample.streams} streams` : (sample.error || 'request failed')}` : `${spec.items[i].title}: pending`).join('\n');
+				timings.title = result.samples.map((sample,i)=>{
+					const title = result.items && result.items[i] ? result.items[i].title : `Check ${i+1}`;
+					return sample ? `${title}: ${sample.ok ? `${sample.elapsedMs} ms, ${sample.streams} streams` : (sample.error || 'request failed')}` : `${title}: pending`;
+				}).join('\n');
 				const progressCell = document.createElement('td');
 				const progressLabel = document.createElement('span');
 				progressLabel.className = 'fastload-progress__label';
-				progressLabel.textContent = result.disabled ? 'Disabled · skipped' : (result.done ? `Complete · ${result.completedCount}/${spec.items.length}` : (result.active ? `Testing · ${result.completedCount}/${spec.items.length}` : `Waiting to check · ${result.completedCount}/${spec.items.length}`));
+				progressLabel.textContent = result.disabled ? 'Disabled · skipped' : (result.done ? `Complete · ${result.completedCount}/${checkCount}` : (result.active ? `Testing · ${result.completedCount}/${checkCount}` : `Waiting to check · ${result.completedCount}/${checkCount}`));
 				const track = document.createElement('span');
 				track.className = 'fastload-progress__track';
 				track.setAttribute('role','progressbar');
 				track.setAttribute('aria-label',`${result.name} benchmark progress`);
 				track.setAttribute('aria-valuemin','0');
-				track.setAttribute('aria-valuemax',String(spec.items.length));
+				track.setAttribute('aria-valuemax',String(checkCount));
 				track.setAttribute('aria-valuenow',String(result.completedCount));
 				const fill = document.createElement('span');
 				fill.className = 'fastload-progress__fill';
-				fill.style.width = `${Math.round(result.completedCount/spec.items.length*100)}%`;
+				fill.style.width = `${Math.round(result.completedCount/checkCount*100)}%`;
 				track.appendChild(fill); progressCell.append(progressLabel,track);
 				row.append(rank,name,average,checks,streamCount,timings,progressCell);
 				tbody.appendChild(row);
@@ -1580,7 +1608,7 @@ function renderEndpoints(endpoints){
 			const assigned = fastloadCategoriesFor(provider,map);
 			categories.forEach(category=>{
 				if(assigned.includes(category)){
-					groups[category].push(makeFastloadResult(provider,category));
+					groups[category].push(makeFastloadResult(provider,category,fastloadSelectedItems && fastloadSelectedItems[category]));
 					totals[category]++;
 				}
 			});
@@ -1622,15 +1650,20 @@ function renderEndpoints(endpoints){
 			status.classList.add('is-error');
 		}
 	}
-	window.fastloadMapSelectionChanged = loadFastloadPreview;
+	function onFastloadSelectionChange(){
+		fastloadSelectedItems = null;
+		loadFastloadPreview();
+	}
+	window.fastloadMapSelectionChanged = onFastloadSelectionChange;
 
 	async function fastloadProvider(provider, category, result, onProgress){
 		const spec = FASTLOAD_SAMPLES[category];
+		const items = result.items || spec.items;
 		const token = currentStreamTokenHash();
 		result.active = true;
 		onProgress();
-		for(let index=0;index<spec.items.length;index++){
-			const item = spec.items[index];
+		for(let index=0;index<items.length;index++){
+			const item = items[index];
 			const params = new URLSearchParams();
 			if(token) params.set('token',token);
 			if(spec.season !== undefined){ params.set('season',String(spec.season)); params.set('episode',String(spec.episode)); }
@@ -1661,14 +1694,19 @@ function renderEndpoints(endpoints){
 		if(fastloadRunning) return;
 		const button = document.getElementById('runFastloadBtn');
 		const selector = document.getElementById('fastloadCategory');
+		const checkCountSelect = document.getElementById('fastloadCheckCount');
 		const status = document.getElementById('fastloadStatus');
-		if(!button || !selector || !status) return;
+		if(!button || !selector || !checkCountSelect || !status) return;
 		fastloadPreviewRequest++;
-		fastloadRunning = true; button.disabled = true; selector.disabled = true; status.classList.remove('is-error');
+		fastloadRunning = true; button.disabled = true; selector.disabled = true; checkCountSelect.disabled = true; status.classList.remove('is-error');
 		status.textContent = 'Loading provider maps…';
 		try {
 			const data = await fetchFastloadMapData();
 			const categories = selector.value === 'all' ? FASTLOAD_CATEGORY_ORDER : [selector.value];
+			const count = fastloadCheckCount();
+			fastloadSelectedItems = Object.fromEntries(categories.map(category=>[
+				category,pickFastloadItems(FASTLOAD_SAMPLES[category].items,count)
+			]));
 			const {groups,totals} = fastloadGroupsFor(data.providers,data.map,categories);
 			const tasks = [];
 			categories.forEach(category=>groups[category].forEach(result=>{
@@ -1688,7 +1726,7 @@ function renderEndpoints(endpoints){
 					const task = tasks[nextTask++];
 					await fastloadProvider(task.provider,task.category,task.result,()=>{
 						renderFastloadGroups(groups,totals,false);
-						status.textContent = `Checking ${task.provider.name}: ${task.result.completedCount}/${FASTLOAD_SAMPLES[task.category].items.length} items · ${completed}/${tasks.length} providers complete`;
+						status.textContent = `Checking ${task.provider.name}: ${task.result.completedCount}/${task.result.samples.length} items · ${completed}/${tasks.length} providers complete`;
 					});
 					completed++;
 					renderFastloadGroups(groups,totals,false);
@@ -1703,12 +1741,13 @@ function renderEndpoints(endpoints){
 			status.textContent = error.message || 'Fastload check failed.';
 			status.classList.add('is-error');
 		}finally{
-			fastloadRunning = false; button.disabled = false; selector.disabled = false;
+			fastloadRunning = false; button.disabled = false; selector.disabled = false; checkCountSelect.disabled = false;
 		}
 	}
 
 	function bindFastload(){
 		document.getElementById('runFastloadBtn')?.addEventListener('click',runFastload);
+		document.getElementById('fastloadCheckCount')?.addEventListener('change',onFastloadSelectionChange);
 	}
 
 	function navTo(id){
