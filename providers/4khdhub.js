@@ -43,6 +43,9 @@ var TMDB_API_KEY = "439c478a771f35c05022f9feabcca01c";
 var USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36";
 var DOMAINS_URL = "https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/domains.json";
 var domainCache = { url: BASE_URL, ts: 0 };
+function encodeStreamUrl(raw) {
+  try { return new URL(raw).href; } catch { return String(raw || "").replace(/ /g, "%20"); }
+}
 function fetchLatestDomain() {
   return __async(this, null, function* () {
     const now = Date.now();
@@ -470,7 +473,7 @@ function getStreams(tmdbId, type, season, episode) {
             name: `4KHDHub - ${link.source}${sourceResult.meta.height ? ` ${sourceResult.meta.height}p` : ""}`,
             title: `${link.meta.title}
 ${formatBytes(link.meta.bytes || 0)}`,
-            url: link.url,
+            url: encodeStreamUrl(link.url),
             quality: sourceResult.meta.height ? `${sourceResult.meta.height}p` : void 0,
             behaviorHints: {
               bingeGroup: `4khdhub-${link.source}`

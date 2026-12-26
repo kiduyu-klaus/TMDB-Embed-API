@@ -8,6 +8,8 @@ const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36';
 const MAX_SERVERS = 4;
+// Cap per-embed resolution so a single hanging enc-dec call can't stall the whole result.
+const EMBED_TIMEOUT_MS = 18000;
 
 const PAGE_HEADERS = {
   'User-Agent': USER_AGENT,
@@ -40,7 +42,7 @@ function titleBeforeYear(value) {
   return String(value || '').split(/\(\d{4}\)/, 1)[0];
 }
 
-async function fetchText(url, options = {}, timeoutMs = 30000) {
+async function fetchText(url, options = {}, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -138,19 +140,20 @@ function qualityFromLabel(label) {
 
 function playerHeaders(playerUrl) {
   const origin = new URL(playerUrl).origin;
-  return { 'User-Agent': USER_AGENT, Origin: origin, Referer: `${origin}/` };
+  // Stream CDN returns 404 when an Origin header is present; UA + Referer suffice.
+  return { 'User-Agent': USER_AGENT, Referer: `${origin}/` };
 }
 
 // Decode an Abyss ("const datas = ...") payload via enc-dec; occasionally 5xx, so retry.
 async function decodeAbyss(text, playerUrl) {
   const body = JSON.stringify({ text });
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch(DEC_API, {
         method: 'POST',
         headers: DEC_HEADERS,
         body,
-        signal: AbortSignal.timeout(8000)
+        signal: AbortSignal.timeout(10000)
       });
       if (res.ok) {
         const data = await res.json();
@@ -169,7 +172,7 @@ async function decodeAbyss(text, playerUrl) {
     } catch {
       // transient — retry below
     }
-    await sleep(800 * (attempt + 1));
+    await sleep(300 * (attempt + 1));
   }
   return [];
 }
@@ -248,7 +251,12 @@ async function extractHdmovie2Streams(tmdbId, mediaType = 'movie') {
       return [];
     }
 
-    const settled = await Promise.allSettled(embeds.map((url) => resolvePlayer(url)));
+    const settled = await Promise.allSettled(
+      embeds.map((url) => Promise.race([
+        resolvePlayer(url),
+        new Promise((resolve) => setTimeout(() => resolve([]), EMBED_TIMEOUT_MS))
+      ]))
+    );
     const streams = [];
     for (const entry of settled) {
       if (entry.status === 'fulfilled' && Array.isArray(entry.value)) {
@@ -278,7 +286,7 @@ async function extractHdmovie2Streams(tmdbId, mediaType = 'movie') {
   }
 }
 
-const getHdmovie2Streams = adaptProvider({
+const baseGetHdmovie2Streams = adaptProvider({
   id: 'hdmovie2',
   label: 'HDMovie2',
   extractor: extractHdmovie2Streams,
@@ -289,5 +297,17 @@ const getHdmovie2Streams = adaptProvider({
     referer: `${BASE_URL}/`
   }
 });
+
+// The stream CDN answers 404 when an Origin header is present; adaptProvider
+// always derives one, so strip it and keep only User-Agent + Referer.
+async function getHdmovie2Streams(...args) {
+  const streams = await baseGetHdmovie2Streams(...args);
+  return streams.map((stream) => {
+    if (!stream.headers || !stream.headers.Origin) return stream;
+    const headers = { ...stream.headers };
+    delete headers.Origin;
+    return { ...stream, headers };
+  });
+}
 
 module.exports = { getHdmovie2Streams };
