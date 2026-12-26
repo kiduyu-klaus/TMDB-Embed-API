@@ -68,10 +68,11 @@ async function getPlayImdbStreams(tmdbId, mediaType = 'movie', season = null, ep
       fetchPlayImdbData(tmdbId, type, season, episode),
       getDetails(type, tmdbId, fetch).catch(() => null)
     ]);
-    const streamUrls = payload?.data?.stream_urls;
+    const data = payload?.data || {};
+    const streamUrls = data.cast_urls || data.stream_urls || [];
     if (!Array.isArray(streamUrls) || streamUrls.length === 0) return [];
 
-    const fileName = payload.data.file_name || '';
+    const fileName = data.file_name || '';
     const quality = /(?:2160|4k)/i.test(fileName) ? '2160p'
       : /1080/i.test(fileName) ? '1080p'
       : /720/i.test(fileName) ? '720p'
