@@ -181,7 +181,7 @@ function formatBytes(val) {
     i = 0;
   return parseFloat((val / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 }
-var cheerio = require("cheerio-without-node-native");
+var cheerio = require("cheerio");
 function fetchPageUrl(name, year, isSeries) {
   return __async(this, null, function* () {
     const domain = yield fetchLatestDomain();
@@ -229,7 +229,7 @@ function fetchPageUrl(name, year, isSeries) {
     return matchingCards.length > 0 ? matchingCards[0] : null;
   });
 }
-var cheerio2 = require("cheerio-without-node-native");
+var cheerio2 = require("cheerio");
 function resolveRedirectUrl(redirectUrl) {
   return __async(this, null, function* () {
     if (redirectUrl.includes("hubcloud.") || redirectUrl.includes("hubdrive.")) {
@@ -418,7 +418,7 @@ function extractHblinks(hblinksUrl, baseMeta, depth = 0) {
     }
   });
 }
-var cheerio3 = require("cheerio-without-node-native");
+var cheerio3 = require("cheerio");
 function getStreams(tmdbId, type, season, episode) {
   return __async(this, null, function* () {
     const tmdbDetails = yield getTmdbDetails(tmdbId, type);
