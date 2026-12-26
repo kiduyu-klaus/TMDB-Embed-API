@@ -89,6 +89,7 @@ const DEFAULT_PROVIDER_MAP = {
     "streamflix": ["movies_tv"],
     "superstream": ["movies_tv"],
     "titan": ["movies_tv"],
+    "toonix": ["Anime"],
     "uhdmovies": ["movies_tv"],
     "valkyrie": ["movies_tv"],
     "vaplayer": ["movies_tv"],

@@ -114,6 +114,7 @@ const providerFunctionMap = {
   'anikage.js': 'getStreams',
   'animepika.js': 'getStreams',
   'anipm.js': 'getStreams',
+  'toonix.js': 'getStreams',
   'MoviesHunt.js': 'getStreams',
   'moviesjoy.js': 'getmoviesjoyStreams',
   'mapple.js': 'getStreams',
