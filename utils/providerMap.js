@@ -48,6 +48,7 @@ const DEFAULT_PROVIDER_MAP = {
     "animepika": ["Anime"],
     "animesalt": ["Anime"],
     "anizone": ["Anime"],
+    "anipm": ["Anime"],
     "anv": ["Anime"],
     "barbarian": ["movies_tv"],
     "bingebang": ["movies_tv","Anime"],

@@ -90,7 +90,7 @@
   "providerCheckSeriesTmdbId": "1622",
   "providerCheckSeason": 1,
   "providerCheckEpisode": 1,
-  "enableWcoflixProvider": false,
+  "enableWcoflixProvider": true,
   "videasyProxyEnabled": false,
   "vidloveProxyEnabled": false,
   "enableVidrockProvider": true,

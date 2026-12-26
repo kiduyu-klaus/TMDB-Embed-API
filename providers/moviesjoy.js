@@ -12,7 +12,10 @@ const REQUEST_HEADERS = {
     Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     'Accept-Language': 'en-US,en;q=0.9',
 };
-const PROBE_SERVERS = new Set(['PrimeSrc', 'VidNest', 'VidUp']);
+const EMBEDDED_RESOLVERS = [
+    { host: /(^|\.)vidlink\.pro$/i, load: () => require('./vidlink').getVidlinkStreams },
+    { host: /(^|\.)vidbolt\.(?:st|xyz|to)$/i, load: () => require('./vidbolt').getStreams },
+];
 const REQUEST_TIMEOUT_MS = 25000;
 const MIN_SIMILARITY = 0.70;
 
@@ -103,7 +106,7 @@ function parseServerButtons(html, context) {
     $('#serverSelector button[data-server-url], .player-server-list button[data-server-url]').each((_, element) => {
         const button = $(element);
         const name = cleanHtmlText(button.find('.server-name').first().text());
-        if (!PROBE_SERVERS.has(name)) return;
+        if (!name) return;
         const template = button.attr('data-server-template') || button.attr('data-server-url');
         const url = replaceTemplate(template, context);
         const absolute = absoluteUrl(url);
@@ -135,6 +138,17 @@ function extractCandidateUrls(html, pageUrl) {
     return candidates;
 }
 
+function extractPlayerUrl(html, baseUrl) {
+    const $ = cheerio.load(html || '');
+    return absoluteUrl($('iframe[src]').first().attr('src'), baseUrl);
+}
+
+function findEmbeddedResolver(host) {
+    if (!host) return null;
+    const entry = EMBEDDED_RESOLVERS.find(item => item.host.test(host));
+    return entry ? entry.load() : null;
+}
+
 function streamFormat(url) {
     if (/\.m3u8(?:[?#]|$)/i.test(url)) return { format: 'hls', mimeType: 'application/vnd.apple.mpegurl' };
     if (/\.mpd(?:[?#]|$)/i.test(url)) return { format: 'dash', mimeType: 'application/dash+xml' };
@@ -151,25 +165,47 @@ async function requestText(url, headers = REQUEST_HEADERS) {
     return response.text();
 }
 
-async function probeServer(server, referer) {
+async function probeServer(server, referer, context = null) {
     const headers = { ...REQUEST_HEADERS, Referer: referer };
+    const mediaPattern = /\.(?:m3u8|mpd|mp4)(?:[?#]|$)/i;
     try {
         const html = await requestText(server.url, headers);
-        let urls = extractCandidateUrls(html, server.url);
+        const playerUrl = extractPlayerUrl(html, server.url);
 
-        // Some server endpoints return a wrapper iframe before exposing the player source.
-        for (const candidate of urls.slice(0, 2)) {
-            if (/\.(?:m3u8|mpd|mp4)(?:[?#]|$)/i.test(candidate)) continue;
+        if (context && playerUrl) {
+            let host = '';
             try {
-                const nestedHtml = await requestText(candidate, { ...headers, Referer: server.url });
-                urls = urls.concat(extractCandidateUrls(nestedHtml, candidate));
+                host = new URL(playerUrl).hostname;
             } catch {
-                // One unavailable server must not prevent the other sources from returning.
+                host = '';
+            }
+            const resolver = findEmbeddedResolver(host);
+            if (resolver) {
+                const resolved = await resolver(context.tmdbId, context.mediaType || 'movie', context.season, context.episode);
+                if (Array.isArray(resolved) && resolved.length) {
+                    return resolved.map(stream => ({
+                        ...stream,
+                        name: `MoviesJoy \u2022 ${stream.name || server.name}`,
+                        title: `MoviesJoy \u2022 ${stream.title || server.name}`,
+                        provider: 'moviesjoy',
+                    }));
+                }
+            }
+        }
+
+        // Generic fallback: the wrappers embed JS players, so only real media URLs count,
+        // and only the player iframe is followed (never the ad/tracker scripts).
+        let urls = extractCandidateUrls(html, server.url).filter(url => mediaPattern.test(url));
+        if (playerUrl && !mediaPattern.test(playerUrl)) {
+            try {
+                const nestedHtml = await requestText(playerUrl, { ...headers, Referer: server.url });
+                urls = urls.concat(extractCandidateUrls(nestedHtml, playerUrl).filter(url => mediaPattern.test(url)));
+            } catch {
+                // One unavailable player must not prevent the other sources from returning.
             }
         }
 
         return urls
-            .filter(url => /\.(?:m3u8|mpd|mp4)(?:[?#]|$)/i.test(url) || /(?:stream|video|play|source)/i.test(url))
             .filter((url, index, values) => values.indexOf(url) === index)
             .map(url => ({
                 name: `MoviesJoy ${server.name}`,
@@ -222,7 +258,8 @@ async function getmoviesjoyStreams(tmdbId, mediaType = 'movie', season = null, e
         });
         if (!servers.length) return [];
 
-        const streams = (await Promise.all(servers.map(server => probeServer(server, contentUrl)))).flat();
+        const context = { tmdbId, mediaType: type, season, episode };
+        const streams = (await Promise.all(servers.map(server => probeServer(server, contentUrl, context)))).flat();
         const seen = new Set();
         return streams.filter(stream => {
             if (seen.has(stream.url)) return false;
