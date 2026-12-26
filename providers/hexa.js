@@ -67,13 +67,6 @@ function validateBridgeResponse(data, label = "decryption") {
   return data.result;
 }
 
-function inferStreamType(url, rawType) {
-  const type = String(rawType || "").toLowerCase();
-  if (type.includes("hls") || /\.m3u8(?:$|[?#])/i.test(url)) return "hls";
-  if (type.includes("dash") || /\.mpd(?:$|[?#])/i.test(url)) return "dash";
-  return "direct";
-}
-
 function normalizeQuality(value) {
   const quality = String(value || "Auto").trim();
   if (/^\d{3,4}$/.test(quality)) return `${quality}p`;
@@ -208,7 +201,7 @@ function normalizeStreams(payload, subtitles = []) {
     const dedupeKey = `${serverLabel}|${item.url}`;
     if (seen.has(dedupeKey)) return [];
     seen.add(dedupeKey);
-    const type = inferStreamType(item.url, item.type);
+    const type = "hls";
     const quality = normalizeQuality(item.quality);
     const languageValue = String(item.language || "").trim();
     const language =
@@ -225,6 +218,7 @@ function normalizeStreams(payload, subtitles = []) {
         quality,
         provider: "hexa",
         type,
+        format: "hls",
         ...(type === "hls"
           ? { mimeType: "application/vnd.apple.mpegurl" }
           : {}),
