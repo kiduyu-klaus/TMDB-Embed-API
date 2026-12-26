@@ -807,7 +807,7 @@
           </button>
           <span id="fastloadStatus" class="fastload-status" role="status" aria-live="polite">Choose a map and start the benchmark.</span>
         </div>
-        <p class="fastload-note">Each provider is tested with five requests sequentially. Only successful HTTP responses contribute to its average; providers with no successful samples are listed last.</p>
+        <p class="fastload-note">All providers assigned to the selected map are shown. Enabled providers are tested with five sequential requests, with progress shown per provider; disabled providers remain visible but are skipped. When checks finish, providers are ranked by average successful response time.</p>
         <div id="fastloadResults" class="fastload-results" aria-live="polite"></div>
       </section>
       <section id="panel-logs" class="panel">
