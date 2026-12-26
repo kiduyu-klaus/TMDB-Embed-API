@@ -35,6 +35,7 @@
     <button class="btn nav-item" data-target="panel-logs"><i class="bi bi-journal-text" aria-hidden="true"></i><span>Logs</span></button>
     <button class="btn nav-item" data-target="panel-endpoints"><i class="bi bi-braces" aria-hidden="true"></i><span>Endpoints</span></button>
     <button class="btn nav-item" data-target="panel-provider-map"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Provider Map</span></button>
+    <button class="btn nav-item" data-target="panel-fastload"><i class="bi bi-speedometer2" aria-hidden="true"></i><span>Check Fastload</span></button>
     <button class="btn nav-item" data-target="panel-core"><i class="bi bi-sliders" aria-hidden="true"></i><span>Core</span></button>
     <button class="btn nav-item" data-target="panel-quality"><i class="bi bi-camera-video" aria-hidden="true"></i><span>Quality / Filters</span></button>
     <button class="btn nav-item" data-target="panel-keys"><i class="bi bi-key" aria-hidden="true"></i><span>Keys</span></button>
@@ -783,6 +784,31 @@
 
         <div class="pmap-summary" id="providerMapSummary"></div>
         <div id="providerMapList" class="provider-map" aria-live="polite"></div>
+      </section>
+      <section id="panel-fastload" class="panel">
+        <header class="fastload-header">
+          <div>
+            <p class="fastload-eyebrow">Provider performance</p>
+            <h1><i class="bi bi-speedometer2 panel-title-icon" aria-hidden="true"></i><span>Check Fastload</span></h1>
+            <p class="fastload-description">Benchmark the providers assigned to a map using five sample titles. Results are ranked by average response time; lower is faster.</p>
+          </div>
+        </header>
+        <div class="fastload-controls">
+          <label for="fastloadCategory">Provider map
+            <select class="form-select" id="fastloadCategory">
+              <option value="all">All maps</option>
+              <option value="movies">Movies</option>
+              <option value="tv">TV shows</option>
+              <option value="anime">Anime TV shows</option>
+            </select>
+          </label>
+          <button class="btn primary" id="runFastloadBtn" type="button">
+            <i class="bi bi-play-fill" aria-hidden="true"></i><span>Check fast load</span>
+          </button>
+          <span id="fastloadStatus" class="fastload-status" role="status" aria-live="polite">Choose a map and start the benchmark.</span>
+        </div>
+        <p class="fastload-note">Each provider is tested with five requests sequentially. Only successful HTTP responses contribute to its average; providers with no successful samples are listed last.</p>
+        <div id="fastloadResults" class="fastload-results" aria-live="polite"></div>
       </section>
       <section id="panel-logs" class="panel">
         <h1><i class="bi bi-journal-text panel-title-icon" aria-hidden="true"></i><span>Console Logs</span></h1>

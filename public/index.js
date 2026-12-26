@@ -1437,7 +1437,201 @@ function renderEndpoints(endpoints){
 		});
 	}
 }
-function navTo(id){
+	const FASTLOAD_SAMPLES = {
+		movies: {
+			label: 'Movies', type: 'movie',
+			items: [
+				{ id:'550', title:'Fight Club' },
+				{ id:'278', title:'The Shawshank Redemption' },
+				{ id:'157336', title:'Interstellar' },
+				{ id:'27205', title:'Inception' },
+				{ id:'603', title:'The Matrix' }
+			]
+		},
+		tv: {
+			label: 'TV shows', type: 'series', season:1, episode:1,
+			items: [
+				{ id:'1396', title:'Breaking Bad' },
+				{ id:'1399', title:'Game of Thrones' },
+				{ id:'1402', title:'The Walking Dead' },
+				{ id:'1622', title:'Supernatural' },
+				{ id:'66732', title:'Stranger Things' }
+			]
+		},
+		anime: {
+			label: 'Anime TV shows', type: 'anime', season:1, episode:1,
+			items: [
+				{ id:'1429', title:'Attack on Titan' },
+				{ id:'13916', title:'Death Note' },
+				{ id:'63926', title:'One-Punch Man' },
+				{ id:'65930', title:'My Hero Academia' },
+				{ id:'85937', title:'Demon Slayer: Kimetsu no Yaiba' }
+			]
+		}
+	};
+	const FASTLOAD_CATEGORY_ORDER = ['movies','tv','anime'];
+	let fastloadRunning = false;
+
+	function fastloadCategoriesFor(provider, map){
+		const name = String(provider.name || '').toLowerCase();
+		const categories = map[name] || map[provider.name] || provider.categories || provider.serves || [];
+		const tokens = (Array.isArray(categories) ? categories : [categories])
+			.filter(Boolean).map(value => String(value).trim().toLowerCase());
+		const both = tokens.includes('movies_tv') || tokens.includes('moviestv');
+		const result = [];
+		if(tokens.includes('movies') || both) result.push('movies');
+		if(tokens.includes('tv') || both) result.push('tv');
+		if(tokens.includes('anime')) result.push('anime');
+		return result;
+	}
+
+	function renderFastloadGroups(groups, totals){
+		const root = document.getElementById('fastloadResults');
+		if(!root) return;
+		root.replaceChildren();
+		FASTLOAD_CATEGORY_ORDER.filter(category => Object.prototype.hasOwnProperty.call(groups, category)).forEach(category=>{
+			const spec = FASTLOAD_SAMPLES[category];
+			const results = groups[category].slice().sort((a,b)=>{
+				const avgA = a.successCount ? a.elapsedTotal / a.successCount : Infinity;
+				const avgB = b.successCount ? b.elapsedTotal / b.successCount : Infinity;
+				return avgA - avgB || a.name.localeCompare(b.name);
+			});
+			const section = document.createElement('section');
+			section.className = 'fastload-category';
+			const header = document.createElement('header');
+			header.className = 'fastload-category__header';
+			const heading = document.createElement('h2');
+			heading.textContent = spec.label;
+			const progress = document.createElement('span');
+			progress.textContent = `${groups[category].length}/${totals[category] || 0} providers checked · ${spec.items.map(item=>item.id).join(', ')}`;
+			header.append(heading, progress);
+			section.appendChild(header);
+			if(!results.length){
+				const empty = document.createElement('div');
+				empty.className = 'fastload-empty';
+				empty.textContent = totals[category] ? 'Benchmarking providers…' : 'No enabled providers are assigned to this map.';
+				section.appendChild(empty);
+				root.appendChild(section);
+				return;
+			}
+			const wrap = document.createElement('div');
+			wrap.className = 'fastload-table-wrap';
+			const table = document.createElement('table');
+			table.className = 'fastload-table';
+			const thead = document.createElement('thead');
+			const headerRow = document.createElement('tr');
+			['Rank','Provider','Average','Successful checks','Streams','Sample times (ms)'].forEach(label=>{
+				const th = document.createElement('th'); th.textContent = label; headerRow.appendChild(th);
+			});
+			thead.appendChild(headerRow);
+			const tbody = document.createElement('tbody');
+			results.forEach((result,index)=>{
+				const row = document.createElement('tr');
+				const rank = document.createElement('td'); rank.textContent = String(index+1);
+				const name = document.createElement('td'); name.textContent = result.name;
+				const average = document.createElement('td');
+				average.className = 'fastload-time' + (result.successCount ? '' : ' fastload-time--none');
+				average.textContent = result.successCount ? `${Math.round(result.elapsedTotal/result.successCount)} ms` : 'No successful samples';
+				const checks = document.createElement('td');
+				checks.className = result.successCount < spec.items.length ? 'fastload-errors' : '';
+				checks.textContent = `${result.successCount}/${spec.items.length}`;
+				const streamCount = document.createElement('td'); streamCount.textContent = String(result.streamCount);
+				const timings = document.createElement('td');
+				timings.textContent = result.samples.map(sample=>sample.ok ? String(sample.elapsedMs) : '—').join(' · ');
+				timings.title = result.samples.map((sample,i)=>`${spec.items[i].title}: ${sample.ok ? `${sample.elapsedMs} ms, ${sample.streams} streams` : (sample.error || 'request failed')}`).join('\n');
+				row.append(rank,name,average,checks,streamCount,timings);
+				tbody.appendChild(row);
+			});
+			table.append(thead,tbody); wrap.appendChild(table); section.appendChild(wrap); root.appendChild(section);
+		});
+	}
+
+	async function fastloadProvider(provider, category){
+		const spec = FASTLOAD_SAMPLES[category];
+		const result = { name:provider.name, samples:[], elapsedTotal:0, successCount:0, streamCount:0 };
+		const token = currentStreamTokenHash();
+		for(const item of spec.items){
+			const params = new URLSearchParams();
+			if(token) params.set('token',token);
+			if(spec.season !== undefined){ params.set('season',String(spec.season)); params.set('episode',String(spec.episode)); }
+			const query = params.toString();
+			const path = `/api/streams/${encodeURIComponent(provider.name)}/${spec.type}/${item.id}${query ? `?${query}` : ''}`;
+			const controller = new AbortController();
+			const timeout = setTimeout(()=>controller.abort(),30000);
+			const started = performance.now();
+			try {
+				const response = await fetch(U(path),{cache:'no-store',signal:controller.signal});
+				const payload = await response.json().catch(()=>null);
+				const elapsedMs = Math.round(performance.now()-started);
+				const ok = response.ok && payload && payload.success === true && Array.isArray(payload.streams);
+				const sample = { ok:!!ok, elapsedMs, streams:ok ? payload.streams.length : 0, error:ok ? '' : (payload && (payload.message || payload.error) || `HTTP ${response.status}`) };
+				result.samples.push(sample);
+				if(ok){ result.successCount++; result.elapsedTotal += elapsedMs; result.streamCount += sample.streams; }
+			}catch(error){
+				result.samples.push({ok:false,elapsedMs:Math.round(performance.now()-started),streams:0,error:error && error.name === 'AbortError' ? 'Request timed out' : (error.message || 'Request failed')});
+			}finally{ clearTimeout(timeout); }
+		}
+		return result;
+	}
+
+	async function runFastload(){
+		if(fastloadRunning) return;
+		const button = document.getElementById('runFastloadBtn');
+		const selector = document.getElementById('fastloadCategory');
+		const status = document.getElementById('fastloadStatus');
+		const output = document.getElementById('fastloadResults');
+		if(!button || !selector || !status || !output) return;
+		fastloadRunning = true; button.disabled = true; selector.disabled = true; status.classList.remove('is-error');
+		status.textContent = 'Loading provider maps…'; output.replaceChildren();
+		try {
+			const [mapResponse, providersResponse] = await Promise.all([
+				fetch(U('/api/provider-map'),{cache:'no-store'}),
+				fetch(U('/api/providers'),{cache:'no-store'})
+			]);
+			const [mapPayload, providersPayload] = await Promise.all([mapResponse.json(),providersResponse.json()]);
+			if(!mapResponse.ok || !mapPayload.success || !mapPayload.map) throw new Error(mapPayload.error || `Provider map request failed (HTTP ${mapResponse.status})`);
+			if(!providersResponse.ok || !providersPayload.success || !Array.isArray(providersPayload.providers)) throw new Error(providersPayload.error || `Provider list request failed (HTTP ${providersResponse.status})`);
+			const selected = selector.value;
+			const categories = selected === 'all' ? FASTLOAD_CATEGORY_ORDER : [selected];
+			const groups = Object.fromEntries(categories.map(category=>[category,[]]));
+			const totals = Object.fromEntries(categories.map(category=>[category,0]));
+			const tasks = [];
+			providersPayload.providers.filter(provider=>provider && provider.name && provider.enabled !== false).forEach(provider=>{
+				const assigned = fastloadCategoriesFor(provider,mapPayload.map);
+				categories.forEach(category=>{
+					if(assigned.includes(category)){ totals[category]++; tasks.push({provider,category}); }
+				});
+			});
+			renderFastloadGroups(groups,totals);
+			if(!tasks.length){ status.textContent = 'No enabled providers are assigned to the selected map.'; return; }
+			let completed = 0;
+			let nextTask = 0;
+			const worker = async()=>{
+				while(nextTask < tasks.length){
+					const task = tasks[nextTask++];
+					const result = await fastloadProvider(task.provider,task.category);
+					groups[task.category].push(result);
+					completed++;
+					renderFastloadGroups(groups,totals);
+					status.textContent = `Checking providers: ${completed}/${tasks.length}`;
+				}
+			};
+			status.textContent = `Checking ${tasks.length} provider/category entries (up to 4 providers at once)…`;
+			await Promise.all(Array.from({length:Math.min(4,tasks.length)},worker));
+			status.textContent = `Fastload check complete: ${tasks.length} provider/category entries ranked.`;
+		}catch(error){
+			status.textContent = error.message || 'Fastload check failed.';
+			status.classList.add('is-error');
+		}finally{
+			fastloadRunning = false; button.disabled = false; selector.disabled = false;
+		}
+	}
+
+	function bindFastload(){
+		document.getElementById('runFastloadBtn')?.addEventListener('click',runFastload);
+	}
+
+	function navTo(id){
 document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active', p.id===id));
 document.querySelectorAll('.nav-item').forEach(a=>a.classList.toggle('active', a.dataset.target===id));
 if(history.replaceState) history.replaceState(null,'', '#'+id);
@@ -1917,6 +2111,7 @@ document.addEventListener('DOMContentLoaded', ()=> {
 		if(labelText) labelText.textContent = event.target.checked ? 'Proxy enabled' : 'Enable proxy';
 	});
 	bindNavigation();
+	bindFastload();
 	bindShellControls();
 	const logoutBtn = document.getElementById('logoutBtn');
 	if(logoutBtn){
