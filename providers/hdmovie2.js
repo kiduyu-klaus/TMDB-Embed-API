@@ -3,7 +3,7 @@ const { adaptProvider } = require('../utils/providerAdapter');
 
 const { fetch } = require('../utils/providerFetch');
 
-const BASE_URL = (process.env.HDMOVIE2_BASE_URL || 'https://newhdmovie2.dev/').replace(/\/$/, '');
+const BASE_URL = (process.env.HDMOVIE2_BASE_URL || 'https://newhdmovie2.cz/').replace(/\/$/, '');
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36';
@@ -64,7 +64,7 @@ function parseSearchResults(html) {
 
   while ((articleMatch = articlePattern.exec(html)) !== null) {
     const article = articleMatch[1];
-    const linkMatch = article.match(/href=["'](https?:\/\/[^"']+\/movies\/([^"'/]+)\/)["']/i);
+    const linkMatch = article.match(/href=["'](https?:\/\/[^"']+\/movie\/([^"'/]+)\/)["']/i);
     const titleMatch = article.match(/alt=["']([^"']+)["']/i);
     if (!linkMatch || !titleMatch || seen.has(linkMatch[1])) continue;
 
@@ -118,95 +118,109 @@ function extractEmbedUrl(value) {
   }
 }
 
-async function resolveMolop(playerUrl) {
-  const html = await fetchText(playerUrl, {
-    headers: { Referer: `${BASE_URL}/` }
-  });
-  const match = html.match(
-    /sniff\s*\(\s*["'][^"']+["']\s*,\s*["'](\d+)["']\s*,\s*["']([a-f0-9]+)["']/i
-  );
-  if (!match) return null;
+const DEC_API = 'https://enc-dec.app/api/dec-abyss';
+const DEC_HEADERS = {
+  'User-Agent': USER_AGENT,
+  Accept: 'application/json',
+  'Content-Type': 'application/json',
+  Origin: 'https://enc-dec.app',
+  Referer: 'https://enc-dec.app/'
+};
 
-  const origin = new URL(playerUrl).origin;
-  return {
-    url: `${origin}/m3u8/${match[1]}/${match[2]}/master.m3u8?s=1&cache=1`,
-    quality: 'Auto',
-    type: 'hls',
-    headers: {
-      'User-Agent': USER_AGENT,
-      Origin: origin,
-      Referer: `${origin}/`
-    }
-  };
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function resolveHdm2(playerUrl) {
-  const html = await fetchText(playerUrl, {
-    headers: { Referer: `${BASE_URL}/` }
-  });
-  const match = html.match(/data-stream-url=["']([^"']+)["']/i);
-  if (!match) return null;
+function qualityFromLabel(label) {
+  const value = String(label || '').trim();
+  return /^\d{3,4}p$/i.test(value) ? value.toLowerCase() : 'Auto';
+}
 
+function playerHeaders(playerUrl) {
   const origin = new URL(playerUrl).origin;
-  return {
-    url: new URL(decodeHtml(match[1]), origin).href,
-    quality: 'Auto',
-    type: 'hls',
-    headers: {
-      'User-Agent': USER_AGENT,
-      Origin: origin,
-      Referer: `${origin}/`
+  return { 'User-Agent': USER_AGENT, Origin: origin, Referer: `${origin}/` };
+}
+
+// Decode an Abyss ("const datas = ...") payload via enc-dec; occasionally 5xx, so retry.
+async function decodeAbyss(text, playerUrl) {
+  const body = JSON.stringify({ text });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await fetch(DEC_API, {
+        method: 'POST',
+        headers: DEC_HEADERS,
+        body,
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const sources = data && data.result && data.result.sources;
+        if (Array.isArray(sources) && sources.length) {
+          return sources
+            .filter((source) => source && source.url && source.status !== false)
+            .map((source) => ({
+              url: source.url,
+              quality: qualityFromLabel(source.type),
+              type: /\.m3u8(\?|$)/i.test(source.url) ? 'hls' : 'mp4',
+              headers: playerHeaders(playerUrl)
+            }));
+        }
+      }
+    } catch {
+      // transient — retry below
     }
-  };
+    await sleep(800 * (attempt + 1));
+  }
+  return [];
 }
 
 async function resolvePlayer(playerUrl) {
-  const host = new URL(playerUrl).hostname.toLowerCase();
-  if (host === 'molop.art' || host.endsWith('.molop.art')) return resolveMolop(playerUrl);
-  if (/^hdm2\./i.test(host)) return resolveHdm2(playerUrl);
-  return null;
+  const html = await fetchText(playerUrl, { headers: { Referer: `${BASE_URL}/` } });
+
+  const datas = html.match(/const\s+datas\s*=\s*["']([^"']+)["']/);
+  if (datas) {
+    const streams = await decodeAbyss(datas[1], playerUrl);
+    if (streams.length) return streams;
+  }
+
+  const streamUrl = html.match(/data-stream-url=["']([^"']+)["']/i);
+  if (streamUrl && /^https?:\/\//i.test(decodeHtml(streamUrl[1]))) {
+    const origin = new URL(playerUrl).origin;
+    return [{
+      url: new URL(decodeHtml(streamUrl[1]), origin).href,
+      quality: 'Auto',
+      type: 'hls',
+      headers: playerHeaders(playerUrl)
+    }];
+  }
+
+  const sniff = html.match(/sniff\s*\(\s*["'][^"']+["']\s*,\s*["'](\d+)["']\s*,\s*["']([a-f0-9]+)["']/i);
+  if (sniff) {
+    const origin = new URL(playerUrl).origin;
+    return [{
+      url: `${origin}/m3u8/${sniff[1]}/${sniff[2]}/master.m3u8?s=1&cache=1`,
+      quality: 'Auto',
+      type: 'hls',
+      headers: playerHeaders(playerUrl)
+    }];
+  }
+
+  return [];
 }
 
-async function getPostId(movieUrl) {
-  const html = await fetchText(movieUrl, {
-    headers: { Referer: `${BASE_URL}/` }
-  });
-  return html.match(/postid-(\d+)/i)?.[1] || null;
-}
-
-async function getServerStream(postId, movieUrl, serverNumber) {
-  const body = new URLSearchParams({
-    action: 'doo_player_ajax',
-    post: postId,
-    nume: String(serverNumber),
-    type: 'movie'
-  }).toString();
-  const responseText = await fetchText(`${BASE_URL}/wp-admin/admin-ajax.php`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-      'X-Requested-With': 'XMLHttpRequest',
-      Referer: movieUrl
-    },
-    body
-  });
-
-  let payload;
-  try {
-    payload = JSON.parse(responseText);
-  } catch {
-    return null;
+function parseEmbeds(html) {
+  const urls = [];
+  const seen = new Set();
+  const pattern = /data-(?:source|first)-embed='([^']*)'/gi;
+  let match;
+  while ((match = pattern.exec(html)) !== null) {
+    const url = extractEmbedUrl(match[1]);
+    if (url && !seen.has(url)) {
+      seen.add(url);
+      urls.push(url);
+    }
   }
-  const playerUrl = extractEmbedUrl(payload.embed_url);
-  if (!playerUrl) return null;
-
-  try {
-    const stream = await resolvePlayer(playerUrl);
-    return stream ? { ...stream, serverNumber } : null;
-  } catch (error) {
-    console.warn(`[HDMovie2] Server ${serverNumber} failed: ${error.message}`);
-    return null;
-  }
+  return urls;
 }
 
 async function extractHdmovie2Streams(tmdbId, mediaType = 'movie') {
@@ -226,22 +240,33 @@ async function extractHdmovie2Streams(tmdbId, mediaType = 'movie') {
 
     const result = await searchMovie(title, year);
     if (!result) return [];
-    const postId = await getPostId(result.url);
-    if (!postId) return [];
 
-    const settled = await Promise.allSettled(
-      Array.from({ length: MAX_SERVERS }, (_, index) =>
-        getServerStream(postId, result.url, index + 1)
-      )
-    );
-    const streams = settled
-      .filter(entry => entry.status === 'fulfilled' && entry.value)
-      .map(entry => entry.value);
+    const pageHtml = await fetchText(result.url, { headers: { Referer: `${BASE_URL}/` } });
+    const embeds = parseEmbeds(pageHtml).slice(0, MAX_SERVERS);
+    if (!embeds.length) {
+      console.log('[HDMovie2] No player embeds found on page');
+      return [];
+    }
 
-    console.log(`[HDMovie2] Resolved streams=${streams.length} from servers=${MAX_SERVERS}`);
-    return streams.map(stream => ({
+    const settled = await Promise.allSettled(embeds.map((url) => resolvePlayer(url)));
+    const streams = [];
+    for (const entry of settled) {
+      if (entry.status === 'fulfilled' && Array.isArray(entry.value)) {
+        streams.push(...entry.value);
+      }
+    }
+
+    const seen = new Set();
+    const unique = streams.filter((stream) => {
+      if (!stream.url || seen.has(stream.url)) return false;
+      seen.add(stream.url);
+      return true;
+    });
+
+    console.log(`[HDMovie2] embeds=${embeds.length} streams=${unique.length}`);
+    return unique.map((stream, index) => ({
       name: 'HDMovie2',
-      title: `HDMovie2 - Server ${stream.serverNumber}`,
+      title: `HDMovie2 - Server ${index + 1}`,
       url: stream.url,
       quality: stream.quality,
       type: stream.type,
@@ -257,7 +282,7 @@ const getHdmovie2Streams = adaptProvider({
   id: 'hdmovie2',
   label: 'HDMovie2',
   extractor: extractHdmovie2Streams,
-  timeoutMs: 30000,
+  timeoutMs: 75000,
   headers: {
     userAgent: USER_AGENT,
     origin: BASE_URL,
