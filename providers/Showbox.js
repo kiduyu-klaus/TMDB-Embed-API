@@ -3293,8 +3293,42 @@ const getUiTokenForPStream = async (userCookie = null) => {
     return null;
 };
 
+const showboxStreamFormat = (stream) => {
+    const raw = stream && typeof stream.url === 'string' ? stream.url : '';
+    let path = '';
+    let file = '';
+    try {
+        const parsed = new URL(raw);
+        path = parsed.pathname || '';
+        file = parsed.searchParams.get('KEY5') || '';
+    } catch (_) {
+        path = raw;
+    }
+    const ext = (value) => {
+        const match = String(value || '').toLowerCase().match(/\.(m3u8|mkv|mp4|webm|avi)$/);
+        return match ? match[1] : '';
+    };
+    const detected = ext(file) || ext(path);
+    if (detected === 'm3u8') return 'hls';
+    return detected || 'unknown';
+};
+
+const filterHlsAndMkv = (streams) => Array.isArray(streams)
+    ? streams
+        .map(stream => {
+            const format = showboxStreamFormat(stream);
+            if (format !== 'hls' && format !== 'mkv') return null;
+            return {
+                ...stream,
+                format,
+                mimeType: format === 'mkv' ? 'video/x-matroska' : 'application/vnd.apple.mpegurl',
+            };
+        })
+        .filter(Boolean)
+    : streams;
+
 module.exports = {
-    getStreamsFromTmdbId,
+    getStreamsFromTmdbId: async (...args) => filterHlsAndMkv(await getStreamsFromTmdbId(...args)),
     parseQualityFromLabel,
     convertImdbToTmdb,
     getShowboxUrlFromTmdbInfo,
