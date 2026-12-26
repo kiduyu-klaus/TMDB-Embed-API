@@ -63,7 +63,12 @@ async function fetchText(url, referer, extraHeaders) {
     }
     try {
         diagnostics.log('curl.fallback', { url });
-        return await curlText(url, headers);
+        const text = await curlText(url, headers);
+        if (isChallenge(text)) {
+            diagnostics.log('cf.challenge.curl', { url });
+            return '';
+        }
+        return text;
     } catch (error) {
         diagnostics.log('curl.failed', { url, error: error.message });
         return '';
