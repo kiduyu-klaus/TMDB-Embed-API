@@ -457,10 +457,37 @@ async function getAnimekaiStreams(tmdbId, mediaType = 'tv', seasonNum = null, ep
         const { data: searchHtml, status: searchStatus } = await axios.get(searchUrl, { headers: ANIKAI_HEADERS, timeout: 30000 });
         logInfo(`getAnimekaiStreams() search response status=${searchStatus} bytes=${searchHtml.length} took=${Date.now() - searchStart}ms`);
 
-        const results = parseAnimeKaiSearchResults(searchHtml);
-        const candidates = matchAnimeSearchResults(results, title, requestedSeason, seasonDetails?.name, tmdbMediaType);
-        const selection = tmdbMediaType === 'movie' ? { results: candidates, episode: 1, part: null }
-            : selectSeasonPart(candidates, requestedEpisode, seasonDetails?.episodes?.length);
+        let results = parseAnimeKaiSearchResults(searchHtml);
+        const matchFor = (html) => matchAnimeSearchResults(html, title, requestedSeason, seasonDetails?.name, tmdbMediaType);
+        const selectFor = (matched) => tmdbMediaType === 'movie'
+            ? { results: matched, episode: 1, part: null }
+            : selectSeasonPart(matched, requestedEpisode, seasonDetails?.episodes?.length);
+        let selection = selectFor(matchFor(results));
+        // AnimeKai's English-title search often omits the main series (it shows only
+        // season/side entries). The original (romaji) title surfaces it, so retry the
+        // search with that while still matching against the English card titles.
+        if (selection.results.length === 0 && tmdbMediaType === 'tv' && requestedSeason === 1) {
+            // AnimeKai's English-title search omits the main series card (it lists only
+            // season/side entries), but the main page slug is the slugified English title.
+            // Try it directly and trust it only when the page <h1> matches the title.
+            try {
+                const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+                if (slug) {
+                    const directUrl = `${ANIKAI_BASE}/anime/${slug}/`;
+                    logInfo(`getAnimekaiStreams() no search match; trying direct slug "${slug}"`);
+                    const directRes = await axios.get(directUrl, { headers: ANIKAI_HEADERS, timeout: 30000, validateStatus: () => true });
+                    const $direct = cheerio.load(directRes.data || '');
+                    const directH1 = $direct('h1').first().text().trim();
+                    if (directRes.status === 200 && directH1 && normalize(directH1).includes(normalize(title))) {
+                        results = [{ href: directUrl, title: directH1, type: 'tv' }];
+                        selection = { results, episode: requestedEpisode, part: null };
+                        logInfo(`getAnimekaiStreams() direct slug matched "${directH1}"`);
+                    }
+                }
+            } catch (directError) {
+                logWarn(`getAnimekaiStreams() direct-slug lookup failed: ${directError.message}`);
+            }
+        }
         const matchingResults = selection.results;
         const sourceEpisode = selection.episode;
         logInfo(`S${requestedSeason}E${requestedEpisode} -> part=${selection.part || 'unsplit'} episode=${sourceEpisode}`);

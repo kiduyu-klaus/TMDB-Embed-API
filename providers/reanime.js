@@ -593,7 +593,7 @@ function extractFlixCloud(embedUrl, referer) {
     const data = parseSsrData(html);
     try {
       console.log("[FlixCloud] Trying remote decryption priority...");
-      const remoteStream = yield decryptFlixCloudRemote(data, origin);
+      const remoteStream = yield decryptFlixCloudRemote(data, origin, AbortSignal.timeout(3000));
       const cleanStreamUrl2 = remoteStream.replace(/\\\//g, "/").replace(/&amp;/g, "&").trim();
       return {
         url: cleanStreamUrl2,
@@ -1060,7 +1060,7 @@ function sha256Hex(text) {
     return CryptoJS.SHA256(text).toString(CryptoJS.enc.Hex);
   });
 }
-function decryptFlixCloudRemote(data, origin) {
+function decryptFlixCloudRemote(data, origin, signal) {
   return __async(this, null, function* () {
     var _a, _b;
     const resolveResponse = yield fetch("https://enc-dec.app/api/dec-flixcloud?type=token", {
@@ -1069,7 +1069,8 @@ function decryptFlixCloudRemote(data, origin) {
         "Content-Type": "application/json",
         "User-Agent": USER_AGENT
       },
-      body: JSON.stringify({ data })
+      body: JSON.stringify({ data }),
+      signal
     });
     if (!resolveResponse.ok)
       throw new Error(`Resolve API HTTP ${resolveResponse.status}`);
@@ -1086,7 +1087,8 @@ function decryptFlixCloudRemote(data, origin) {
         "Referer": "https://flixcloud.cc/"
       },
       cfKiller: true,
-      skipSizeCheck: true
+      skipSizeCheck: true,
+      signal
     });
     if (!tokenResponse.ok)
       throw new Error(`FlixCloud token authorization HTTP ${tokenResponse.status}`);
@@ -1103,7 +1105,8 @@ function decryptFlixCloudRemote(data, origin) {
           stream_response: tokenJson,
           token_response: tokenJson
         }
-      })
+      }),
+      signal
     });
     if (!decryptResponse.ok)
       throw new Error(`Decrypt API HTTP ${decryptResponse.status}`);
