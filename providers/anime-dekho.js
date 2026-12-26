@@ -130,7 +130,7 @@ var require_extractors = __commonJS({
 
 // src/providers/anime-dekho.js
 var cheerio = require("cheerio");
-var BASE_URL = "https://animedekho.app";
+var BASE_URL = "https://animedekho.tv";
 var TMDB_API_KEY = "1865f43a0549ca50d341dd9ab8b29f49";
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
@@ -145,75 +145,101 @@ function getStreams(tmdbId, mediaType, season, episode) {
       diagnostics.log("tmdb.resolved", { title, found: !!title });
       if (!title)
         { diagnostics.log("stage.empty", { location: "anime-dekho:147" }); return []; }
-      const searchUrl = `${BASE_URL}/?s=${encodeURIComponent(title)}`;
+
+      const norm = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const wantNorm = norm(title);
+
+      // Search: /browse/?q=<title> renders /series/<slug>/ (and /movie/<slug>/) cards.
+      const searchUrl = `${BASE_URL}/browse/?q=${encodeURIComponent(title)}`;
       const searchHtml = yield (yield fetch(searchUrl, { headers: HEADERS, skipSizeCheck: true })).text();
       const $ = cheerio.load(searchHtml);
-      let itemUrl = null;
-      $("ul[data-results] li article").each((_, el) => {
-        if (!itemUrl) {
-          const href = $(el).find("a.lnk-blk").attr("href");
-          if (href)
-            itemUrl = href;
-        }
+      const seen = new Set();
+      const cards = [];
+      $("a[href*='/series/'], a[href*='/movie/']").each((_, el) => {
+        const href = $(el).attr("href");
+        if (!href) return;
+        const abs = href.startsWith("http") ? href : BASE_URL + href;
+        if (seen.has(abs)) return;
+        seen.add(abs);
+        const label = ($(el).attr("title") || $(el).text() || $(el).find("img").attr("alt") || "").trim();
+        cards.push({ href: abs, label });
       });
-      if (!itemUrl) {
-        $("article").each((_, el) => {
-          if (!itemUrl) {
-            const href = $(el).find("a.lnk-blk").attr("href");
-            if (href)
-              itemUrl = href;
-          }
+      cards.sort((a, b) => (norm(a.label).includes(wantNorm) ? 0 : 1) - (norm(b.label).includes(wantNorm) ? 0 : 1));
+      const candidate = cards[0];
+      diagnostics.log("search.selected", { url: candidate && candidate.href, count: cards.length });
+      if (!candidate)
+        { diagnostics.log("stage.empty", { location: "anime-dekho:search" }); return []; }
+
+      const wantSeason = season || 1;
+      const wantEp = episode || 1;
+      const epRe = /\/episode\/[^"']*-(\d+)x(\d+)\/?$/i;
+
+      // Episode page: use the series page directly when it already hosts a player
+      // (movies / single), otherwise follow the matching /episode/<slug>-SxE/ link.
+      let episodeUrl = null;
+      let episodeHtml = null;
+      const seriesHtml = yield (yield fetch(candidate.href, { headers: HEADERS, skipSizeCheck: true })).text();
+      const $s = cheerio.load(seriesHtml);
+      if ($s("#dgt-watch[data-term]").length) {
+        episodeUrl = candidate.href;
+        episodeHtml = seriesHtml;
+      } else {
+        let fallbackState = null;
+        $s("a[href*='/episode/']").each((_, el) => {
+          const href = $s(el).attr("href");
+          const m = href && href.match(epRe);
+          if (!m) return;
+          const abs = href.startsWith("http") ? href : BASE_URL + href;
+          if (+m[1] === wantSeason && +m[2] === wantEp) { episodeUrl = abs; }
+          else if (!fallbackState && +m[1] === wantSeason) fallbackState = abs;
         });
+        if (!episodeUrl) episodeUrl = fallbackState;
       }
-      diagnostics.log("search.selected", { url: itemUrl, found: !!itemUrl });
-      if (!itemUrl)
-        { diagnostics.log("stage.empty", { location: "anime-dekho:170" }); return []; }
-      const animePage = yield (yield fetch(itemUrl, { headers: HEADERS, skipSizeCheck: true })).text();
-      const $2 = cheerio.load(animePage);
-      const bodyClass = $2("body").attr("class") || "";
-      const termMatch = bodyClass.match(/(?:term|postid)-(\d+)/);
-      const term = termMatch?.[1];
-      diagnostics.log("page.parsed", { hasTerm: !!term });
-      if (!term)
-        { diagnostics.log("stage.empty", { location: "anime-dekho:177" }); return []; }
-      const seasonItems = $2("ul.seasons-lst li");
-      let targetUrl = itemUrl;
-      let mediaType2 = 1;
-      if (seasonItems.length > 0) {
-        mediaType2 = 2;
-        seasonItems.each((_, el) => {
-          const seasonNum = $2(el).find("h3.title > span").text().match(/S(\d+)/)?.[1];
-          const href = $2(el).find("a").attr("href");
-          if (href && parseInt(seasonNum) === (season || 1)) {
-            targetUrl = href;
-          }
-        });
+      diagnostics.log("episode.selected", { url: episodeUrl });
+      if (!episodeUrl)
+        { diagnostics.log("stage.empty", { location: "anime-dekho:episode" }); return []; }
+      if (!episodeHtml)
+        episodeHtml = yield (yield fetch(episodeUrl, { headers: HEADERS, skipSizeCheck: true })).text();
+
+      const $e = cheerio.load(episodeHtml);
+      const watch = $e("#dgt-watch");
+      const postId = +(watch.attr("data-title") || 0);
+      const episodeId = +(watch.attr("data-term") || 0);
+      const nonceMatch = episodeHtml.match(/"nonce":"([a-f0-9]+)"/i);
+      const nonce = nonceMatch ? nonceMatch[1] : "";
+      diagnostics.log("page.parsed", { postId, episodeId, hasNonce: !!nonce });
+      if (!postId || !episodeId)
+        { diagnostics.log("stage.empty", { location: "anime-dekho:watch-attrs" }); return []; }
+
+      // Sources: POST /wp-json/dgt/v1/watch. Guests hit an ad/Turnstile gate (unsolvable server-side).
+      const apiResponse = yield (yield fetch(`${BASE_URL}/wp-json/dgt/v1/watch`, {
+        method: "POST",
+        headers: Object.assign({}, HEADERS, {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Origin": BASE_URL,
+          "Referer": episodeUrl,
+          ...(nonce ? { "X-WP-Nonce": nonce } : {})
+        }),
+        body: JSON.stringify({ post_id: postId, episode_id: episodeId })
+      })).json();
+
+      if (!apiResponse || apiResponse.gated) {
+        diagnostics.log("stage.empty", { location: "anime-dekho:gated" });
+        console.warn("[AnimeDekho] stream sources are behind an ad/Turnstile gate for guests");
+        return [];
       }
-      diagnostics.log("season.selected", { url: targetUrl, season, availableSeasons: seasonItems.length });
-      const targetPage = yield (yield fetch(targetUrl, { headers: HEADERS, skipSizeCheck: true })).text();
-      const $3 = cheerio.load(targetPage);
-      const targetBodyClass = $3("body").attr("class") || "";
-      const targetTermMatch = targetBodyClass.match(/(?:term|postid)-(\d+)/);
-      const targetTerm = targetTermMatch?.[1] || term;
-      const streams = [];
-      const epNum = episode || 1;
-      for (let i = 0; i <= 10; i++) {
-        try {
-          const iframePageUrl = `${BASE_URL}/?trdekho=${i}&trid=${targetTerm}&trtype=${mediaType2}`;
-          const iframePageHtml = yield (yield fetch(iframePageUrl, { headers: HEADERS, skipSizeCheck: true })).text();
-          const $4 = cheerio.load(iframePageHtml);
-          const iframeSrc = $4("iframe").attr("src");
-          diagnostics.log("server.discovered", { index: i, found: !!iframeSrc, url: iframeSrc });
-          if (iframeSrc && iframeSrc.startsWith("http")) {
-            streams.push({
-              url: iframeSrc,
-              quality: "Unknown",
-              title: `AnimeDekho [S${season || 1}E${epNum}]`,
-              subtitles: []
-            });
-          }
-        } catch (_) { diagnostics.log("stage.failed", { errorType: _.name, stage: "server/extractor" }); }
-      }
+
+      const sources = Array.isArray(apiResponse.sources) ? apiResponse.sources : [];
+      const streams = sources
+        .filter((src) => src && (src.embed || src.url) && src.show_embed !== false)
+        .map((src) => ({
+          url: src.embed || src.url,
+          quality: src.quality || "Unknown",
+          title: `AnimeDekho${src.server ? " - " + src.server : ""} [S${wantSeason}E${wantEp}]`,
+          subtitles: []
+        }));
+      diagnostics.log("servers.parsed", { count: streams.length });
       return streams;
     } catch (e) {
       diagnostics.log("provider.failed", { errorType: e.name });
