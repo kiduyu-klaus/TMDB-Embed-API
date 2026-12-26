@@ -98,9 +98,9 @@ const DEVICE_ID = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) 
 ).join("");
 
 const CLIENT_INFO = JSON.stringify({
-    package_name: "com.community.mbox.in",
-    version_name: "4.0.03.0920.03",
-    version_code: 50020130,
+    package_name: "com.community.oneroom",
+    version_name: "4.0.05.1217.03",
+    version_code: 50020142,
     os: "android",
     os_version: "14",
     device_id: DEVICE_ID,
