@@ -5,7 +5,7 @@ const tmdb = require('../utils/tmdb');
 const { applyAnimeStreamHeaders } = require('../utils/animeStreamHeaders');
 const { seasonNumbers: parseSeasonNumbers, selectSeasonPart } = require('../utils/animeSeasonParts');
 
-const ANIKAI_BASE = 'https://animekai.com.ro';
+const ANIKAI_BASE = 'https://anikai.co.in';
 const MEGAPLAY_AES_KEY = 'i?LMTAx0Q6,:}50U';
 const MEGAPLAY_AES_IV = "W0;27ToaUpl_P%'c";
 const SUBTITLE_LANGUAGES = {
@@ -290,23 +290,24 @@ function normalize(str) {
     return out;
 }
 
-// AnimeKai result cards use <div class="aitem"> with a nested <a class="title">.
-// Parse attributes independent of their order instead of assuming legacy markup.
+// AnimeKai has used both legacy .aitem cards and current WordPress .bsx cards.
+// Parse attributes independent of their order and keep both layouts supported.
 function parseAnimeKaiSearchResults(html) {
     const $ = cheerio.load(html || '');
     const results = [];
 
-    $('.aitem').each((_, card) => {
-        const anchor = $(card).find('a.title').first();
+    $('.aitem, .bsx').each((_, card) => {
+        const anchor = $(card).find('a.title, a.tip').first();
         const href = anchor.attr('href');
-        const title = anchor.attr('data-en') || anchor.attr('title') || anchor.text().trim();
+        const title = anchor.attr('data-en') || anchor.attr('title') ||
+            anchor.find('h2').first().text().trim() || anchor.text().trim();
         if (!href || !title) return;
 
         try {
             results.push({
                 href: new URL(href, ANIKAI_BASE).href,
                 title: title.trim(),
-                type: $(card).find('.info b').first().text().trim().toLowerCase()
+                type: ($(card).find('.info b, .typez').first().text().trim()).toLowerCase()
             });
         } catch (error) {
             logWarn(`parseAnimeKaiSearchResults() skipped invalid href: ${error.message}`);
@@ -349,6 +350,11 @@ function matchAnimeSearchResults(results, title, seasonNum = 1, seasonName = nul
 function findEpisodeUrl(html, episodeNum, baseUrl) {
     const $ = cheerio.load(html || '');
     const targetEpisode = String(episodeNum || 1);
+    const currentEpisodeLink = $('a.ep-item[data-number]').filter((_, element) =>
+        Number($(element).attr('data-number')) === Number(targetEpisode)
+    ).first().attr('href');
+    if (currentEpisodeLink) return new URL(currentEpisodeLink, baseUrl).href;
+
     const episodeNumber = $('.epl-num').filter((_, element) => $(element).text().trim() === targetEpisode).first();
     const linkedHref = episodeNumber.closest('a').attr('href');
     if (linkedHref) return new URL(linkedHref, baseUrl).href;
@@ -378,6 +384,14 @@ function extractAnimeKaiServerOptions(html) {
         parseEmbed(element.attr('data-value'), element.text(), element.attr('data-lang') || '');
     });
 
+    // Current AnimeKai pages encode iframe markup in data-hash attributes.
+    if (servers.length === 0) {
+        $('.player-servers .server-item a[data-hash]').each((_, button) => {
+            const element = $(button);
+            parseEmbed(element.attr('data-hash'), element.text(), element.attr('data-type') || '');
+        });
+    }
+
     // Keep support for older AnimeKai episode pages that expose mirrors as <option>s.
     if (servers.length === 0) {
         $('option[value]').each((_, option) => {
@@ -405,6 +419,17 @@ async function getSeasonMetadataFromTmdb(tmdbId, seasonNum) {
         logError(`getSeasonMetadataFromTmdb() failed for tmdbId=${tmdbId} S${seasonNum}: ${e.message}`);
         return null;
     }
+}
+
+function getStreamFormat(url) {
+    const pathname = new URL(url).pathname.toLowerCase();
+    if (pathname.endsWith('.mpd')) {
+        return { type: 'dash', format: 'dash', mimeType: 'application/dash+xml' };
+    }
+    if (pathname.endsWith('.mp4')) {
+        return { type: 'direct', format: 'mp4', mimeType: 'video/mp4' };
+    }
+    return { type: 'hls', format: 'hls', mimeType: 'application/vnd.apple.mpegurl' };
 }
 
 async function getAnimekaiStreams(tmdbId, mediaType = 'tv', seasonNum = null, episodeNum = null) {
@@ -473,16 +498,17 @@ async function getAnimekaiStreams(tmdbId, mediaType = 'tv', seasonNum = null, ep
                     if (!resolved) return null;
                     const origin = new URL(resolved.referer).origin;
                     const language = server.language ? ` - ${server.language}` : '';
+                    const format = getStreamFormat(resolved.url);
                     const stream = {
                         name: `AnimeKai - ${item.title} - ${server.name}${language}`,
                         title: `${item.title} - ${server.name}${language}`,
                         url: resolved.url,
                         quality: 'Auto',
-                        type: 'hls',
+                        ...format,
                         provider: 'animekai',
-                        headers: { Referer: `${origin}/`, Origin: origin }
+                        headers: { Referer: `${origin}/`, Origin: origin },
+                        subtitles: resolved.subtitles || []
                     };
-                    if (resolved.subtitles && resolved.subtitles.length) stream.subtitles = resolved.subtitles;
                     if (resolved.intro != null) stream.intro = resolved.intro;
                     if (resolved.outro != null) stream.outro = resolved.outro;
                     return applyAnimeStreamHeaders(stream);
