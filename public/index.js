@@ -1576,7 +1576,7 @@ function renderEndpoints(endpoints){
 	function fastloadGroupsFor(providers, map, categories){
 		const groups = Object.fromEntries(categories.map(category=>[category,[]]));
 		const totals = Object.fromEntries(categories.map(category=>[category,0]));
-		providers.filter(provider=>provider && provider.name).forEach(provider=>{
+		providers.filter(provider=>provider && provider.name && provider.enabled !== false).forEach(provider=>{
 			const assigned = fastloadCategoriesFor(provider,map);
 			categories.forEach(category=>{
 				if(assigned.includes(category)){
@@ -1678,8 +1678,7 @@ function renderEndpoints(endpoints){
 			renderFastloadGroups(groups,totals,false);
 			if(!tasks.length){
 				renderFastloadGroups(groups,totals,true);
-				const mappedCount = Object.values(totals).reduce((sum,value)=>sum+value,0);
-				status.textContent = mappedCount ? 'All providers assigned to the selected map are disabled.' : 'No providers are assigned to the selected map.';
+				status.textContent = 'No enabled providers are assigned to the selected map.';
 				return;
 			}
 			let completed = 0;
