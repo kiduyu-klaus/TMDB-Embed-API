@@ -265,6 +265,14 @@ async function fetchServerStream(server, tmdbId, mediaType, tvSlug, session) {
                 Referer: `${BASE_URL}/`,
                 Origin: BASE_URL,
                 "User-Agent": DESKTOP_UA
+            },
+            behaviorHints: {
+                notWebReady: true,
+                proxyHeaders: {
+                    request: {
+                        Referer: `${BASE_URL}/`
+                    }
+                }
             }
         };
     } catch (error) {
