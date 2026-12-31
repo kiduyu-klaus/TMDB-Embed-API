@@ -1,5 +1,8 @@
 const diagnostics = require('../utils/providerTrace').createProviderTrace('Anikoto');
 const { fetch } = diagnostics;
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
 /*
  * Anikoto Nuvio provider.
  * Source-derived Anikoto -> MegaPlay/VidTube extraction.
@@ -9,6 +12,17 @@ const { fetch } = diagnostics;
 const BASE="https://anikototv.to";
 const AJAX=BASE+"/ajax";
 const MAPPING_URL="https://anikoto-nuvio.netlify.app/.netlify/functions/anime-lazy-mapping";
+const ANILIST_API="https://graphql.anilist.co";
+const LOCAL_CACHE_FILE=process.env.IMDB_MAL_CACHE||path.join(os.tmpdir(),"imdb-mal-mapping-v1.json");
+const LOCAL_CACHE_TTL=7*24*60*60*1000;
+const LOCAL_FETCH_TIMEOUT_MS=4000;
+const LOCAL_FAIL_BACKOFF_MS=5*60*1000;
+const LOCAL_WAIT_MS=1000;
+const NETLIFY_TIMEOUT_MS=2500;
+const ANILIST_TIMEOUT_MS=3500;
+const MAP_CACHE_MS=6*60*60*1000;
+const MAP_MISS_MS=2*60*1000;
+const HARD_TIMEOUT_MS=Number(process.env.ANIKOTO_HARD_TIMEOUT_MS)>0?Number(process.env.ANIKOTO_HARD_TIMEOUT_MS):9000;
 const UA="Mozilla/5.0 (Linux; Android 15; Pixel 9 Pro Build/AD1A.240418.003; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.54 Mobile Safari/537.36";
 const AJAX_HEADERS={
   "Referer":BASE+"/",
@@ -18,6 +32,14 @@ const AJAX_HEADERS={
 };
 
 function log(x){diagnostics.log('provider.message',{message:x})}
+function withDeadline(p,ms){
+  let t;
+  const timeout=new Promise(r=>{t=setTimeout(()=>r(null),ms)});
+  return Promise.race([p,timeout]).finally(()=>clearTimeout(t))
+}
+function clearLocalMisses(){
+  try{for(const [k,v] of CACHE.m){if(k.indexOf("anikoto:map")===0&&v&&v.v===null)CACHE.m.delete(k)}}catch(e){}
+}
 
 class TTLCache{
   constructor(){this.m=new Map()}
@@ -29,7 +51,8 @@ const CACHE=globalThis.__NUVIO_PROVIDER_CACHE__||(globalThis.__NUVIO_PROVIDER_CA
 
 async function req(url,opt,ms){
   opt=opt||{};
-  const c=new AbortController(),t=setTimeout(()=>c.abort(),Math.max(ms||0,30000));
+  const timeout=ms>0?ms:30000;
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout);
   try{return await fetch(url,Object.assign({},opt,{signal:c.signal}))}
   finally{clearTimeout(t)}
 }
@@ -52,6 +75,18 @@ async function getJson(url,opt,ms){
     log("JSON FAIL "+String(url).split("?")[0]+" "+String(e&&e.message||e));
     return null
   }
+}
+async function getJsonRetry(url,opt,ms,attempts){
+  const n=Math.max(1,attempts||3);
+  for(let i=1;i<=n;i++){
+    const d=await getJson(url,opt,ms);
+    if(d!==null)return d;
+    if(i<n){
+      log("RETRY "+(i+1)+"/"+n+" "+String(url).split("?")[0]);
+      await new Promise(r=>setTimeout(r,400*i))
+    }
+  }
+  return null
 }
 async function memo(key,ttl,fn){
   const hit=CACHE.get(key);
@@ -170,15 +205,115 @@ function nodeText(n){
 function hasClass(n,c){return String(attr(n,"class")).split(/\s+/).indexOf(c)>=0}
 function directChildren(n){return(n&&n.children||[]).filter(x=>x&&x.tag!=="#text")}
 
+/* ---------- Local TMDB -> MAL dataset (imdb-mal-mapping) ---------- */
+let localIndexPromise=null,localTmdbIndex=null,localFailUntil=0;
+async function loadLocalIndex(){
+  if(localIndexPromise)return localIndexPromise;
+  if(localFailUntil>Date.now())return null;
+  localIndexPromise=(async()=>{
+    try{
+      try{
+        const cached=JSON.parse(await fs.promises.readFile(LOCAL_CACHE_FILE,"utf8"));
+        if(cached&&cached.index&&Date.now()-(cached.checkedAt||0)<LOCAL_CACHE_TTL)return cached.index;
+      }catch(e){}
+      const mod=await import("imdb-mal-mapping");
+      const localFetch=(u,o)=>fetch(u,Object.assign({},o,{signal:(o&&o.signal)||AbortSignal.timeout(LOCAL_FETCH_TIMEOUT_MS)}));
+      const index=await mod.fetchIndex({fetch:localFetch});
+      try{await fs.promises.writeFile(LOCAL_CACHE_FILE,JSON.stringify({checkedAt:Date.now(),index}))}catch(e){}
+      return index;
+    }catch(e){
+      localIndexPromise=null;
+      localFailUntil=Date.now()+LOCAL_FAIL_BACKOFF_MS;
+      log("LOCAL MAPPER FAIL "+String(e&&e.message||e));
+      return null;
+    }
+  })();
+  return localIndexPromise;
+}
+async function localTmdbMap(){
+  if(localTmdbIndex)return localTmdbIndex;
+  const index=await loadLocalIndex();
+  if(!index||!index.anime)return null;
+  const map=new Map();
+  for(const a of Object.values(index.anime)){
+    if(!a||!a.tmdbId)continue;
+    if(!map.has(a.tmdbId))map.set(a.tmdbId,[]);
+    map.get(a.tmdbId).push(a);
+  }
+  localTmdbIndex=map;
+  clearLocalMisses();
+  log("LOCAL MAPPER READY tmdbIds="+map.size+" builtAt="+(index.builtAt||"?"));
+  return map;
+}
+async function localMapperLookup(tmdbId,season,episode){
+  const map=await localTmdbMap();
+  if(!map)return null;
+  const list=map.get(Number(tmdbId));
+  if(!list||!list.length)return null;
+  const ranked=list
+    .filter(a=>a.tmdbType==="tv"||a.tmdbType==null)
+    .map(a=>({a,s:a.tmdbSeason!=null?a.tmdbSeason:(a.season!=null?a.season:1)}))
+    .filter(x=>x.s===Number(season))
+    .sort((x,y)=>(x.a.tmdbEpisodeOffset||0)-(y.a.tmdbEpisodeOffset||0));
+  for(const {a} of ranked){
+    const off=a.tmdbEpisodeOffset||0,end=a.tmdbEpisodeEnd;
+    if(episode<=off)continue;
+    if(end!=null&&episode>end)continue;
+    if(end==null&&a.episodes!=null&&episode>off+a.episodes)continue;
+    return{malId:String(a.malId),malEpisode:episode-off,title:String(a.title||""),titles:a.title?[String(a.title)]:[],seasonName:""};
+  }
+  return null;
+}
+async function localMovieMapperLookup(tmdbId){
+  const map=await localTmdbMap();
+  if(!map)return null;
+  const list=map.get(Number(tmdbId))||[];
+  const m=list.find(a=>a.tmdbType==="movie")||list.find(a=>a.tmdbType==null&&a.season==null);
+  if(!m||!m.malId)return null;
+  return{tmdbId:String(tmdbId),malId:String(m.malId),title:String(m.title||""),titles:m.title?[String(m.title)]:[],mediaType:"movie"};
+}
+/* ---------- AniList fallback (title based) ---------- */
+async function anilistMedia(title,isMovie){
+  const q="query($s:String,$f:MediaFormat){Media(search:$s,type:ANIME,format:$f){id idMal format episodes title{romaji english}}}";
+  const body=JSON.stringify({query:q,variables:{s:String(title||""),f:isMovie?"MOVIE":null}});
+  const d=await getJson(ANILIST_API,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","User-Agent":UA},body},ANILIST_TIMEOUT_MS);
+  return d&&d.data&&d.data.Media?d.data.Media:null;
+}
+// AniList exposes no TMDB season offsets, so it is only safe for season 1.
+async function anilistTvFallback(tmdbId,season,episode){
+  if(Number(season)!==1)return null;
+  const info=await tmdbTvTitle(tmdbId);
+  if(!info)return null;
+  const media=await anilistMedia(info.title||info.originalTitle,false);
+  if(!media||!media.idMal||media.format==="MOVIE")return null;
+  if(media.episodes!=null&&Number(episode)>Number(media.episodes))return null;
+  const t=media.title||{};
+  return{malId:String(media.idMal),malEpisode:Number(episode),title:String(t.romaji||t.english||info.title||""),titles:[t.romaji,t.english,info.title,info.originalTitle].filter(Boolean).map(String),seasonName:"",source:"anilist"};
+}
+async function anilistMovieFallback(tmdbId,infoPromise){
+  const info=await (infoPromise||tmdbMovieTitle(tmdbId));
+  if(!info)return null;
+  const media=await anilistMedia(info.title||info.originalTitle,true);
+  if(!media||!media.idMal)return null;
+  const t=media.title||{};
+  return{tmdbId:String(tmdbId),malId:String(media.idMal),title:String(t.romaji||t.english||info.title||""),titles:[t.romaji,t.english,info.title,info.originalTitle].filter(Boolean).map(String),mediaType:"movie",source:"anilist"};
+}
+async function tmdbTvTitle(id){
+  const url="https://api.themoviedb.org/3/tv/"+encodeURIComponent(id)+"?api_key=68e094699525b18a70bab2f86b1fa706&language=en-US";
+  const d=await getJson(url,{headers:{"Accept":"application/json","User-Agent":UA}},5000);
+  if(!d||String(d.id)!==String(id))return null;
+  return{title:String(d.name||""),originalTitle:String(d.original_name||""),year:(d.first_air_date||"").slice(0,4)};
+}
+
 /* ---------- Read-only target mapper ---------- */
-async function mapperLookup(tmdbId,season,episode){
+async function netlifyTvLookup(tmdbId,season,episode){
   const u=MAPPING_URL
     +"?tmdb_id="+encodeURIComponent(tmdbId)
     +"&tmdbId="+encodeURIComponent(tmdbId)
     +"&season="+encodeURIComponent(season)
     +"&episode="+encodeURIComponent(episode)
     +"&pending=1";
-  const d=await getJson(u,{headers:{"Accept":"application/json","User-Agent":UA}},5000);
+  const d=await getJsonRetry(u,{headers:{"Accept":"application/json","User-Agent":UA}},NETLIFY_TIMEOUT_MS,2);
   if(!d||!d.ok||!d.mapping)return null;
   const m=d.mapping;
   const malId=String(m.mal_id||m.malId||"").trim();
@@ -194,19 +329,67 @@ async function mapperLookup(tmdbId,season,episode){
     malEpisode,
     title:String(m.anime_title||m.title||m.name||m.mal_title||"").trim(),
     titles:[...new Set(titles.map(x=>String(x||"").trim()).filter(Boolean))],
-    seasonName:String(m.season_name||m.seasonName||"").trim()
+    seasonName:String(m.season_name||m.seasonName||"").trim(),
+    source:"netlify"
   }
 }
+async function mapperLookup(tmdbId,season,episode){
+  const key="anikoto:map:"+tmdbId+":"+season+":"+episode;
+  const hit=CACHE.get(key);
+  if(hit!==undefined)return hit;
+  const t0=Date.now();
+  const localP=localMapperLookup(tmdbId,season,episode).catch(()=>null);
+  const local=await withDeadline(localP,LOCAL_WAIT_MS);
+  if(local){
+    local.source="local";
+    log("LOCAL MAPPING HIT MAL="+local.malId+" E"+local.malEpisode+" "+(Date.now()-t0)+"ms");
+    CACHE.set(key,local,MAP_CACHE_MS);
+    return local
+  }
+  const [nf,al]=await Promise.all([
+    netlifyTvLookup(tmdbId,season,episode).catch(()=>null),
+    anilistTvFallback(tmdbId,season,episode).catch(()=>null)
+  ]);
+  let out=nf||al;
+  if(!out){const late=await withDeadline(localP,200);if(late){late.source="local";out=late}}
+  CACHE.set(key,out||null,out?MAP_CACHE_MS:MAP_MISS_MS);
+  log("MAPPER "+(Date.now()-t0)+"ms source="+((out&&out.source)||"miss"));
+  return out||null;
+}
 
-async function movieMapperLookup(tmdbId){
+async function netlifyMovieLookup(id){
+  const u=MAPPING_URL+"?tmdb_id="+encodeURIComponent(id)+"&tmdbId="+encodeURIComponent(id)+"&mediaType=movie&season=1&episode=1&pending=1";
+  const d=await getJsonRetry(u,{headers:{"Accept":"application/json","User-Agent":UA}},NETLIFY_TIMEOUT_MS,2);
+  if(!d||!d.ok||!d.mapping)return null;
+  const m=d.mapping;
+  if(String(m.tmdb_id)!==id||!m.mal_id||(m.media_type&&m.media_type!=="movie"))return null;
+  const titles=[m.title,m.original_title,m.anime_title,m.mal_title,m.mal_title_english,m.mal_title_romanji,...(Array.isArray(m.titles)?m.titles:[])].filter(Boolean).map(String);
+  return{tmdbId:id,malId:String(m.mal_id),title:String(m.mal_title||m.anime_title||m.title||""),titles:[...new Set(titles)],mediaType:"movie",source:"netlify"};
+}
+async function movieMapperLookup(tmdbId,tmdbInfoP){
   const id=String(tmdbId||"").trim();
   if(!/^\d{1,10}$/.test(id)||Number(id)<=0)return null;
-  const u=MAPPING_URL+"?tmdb_id="+encodeURIComponent(id)+"&tmdbId="+encodeURIComponent(id)+"&mediaType=movie&pending=1";
-  const d=await getJson(u,{headers:{"Accept":"application/json","User-Agent":UA}},5000);
-  const m=d&&d.ok&&d.mapping;
-  if(!m||m.media_type!=="movie"||String(m.tmdb_id)!==id||m.animeEligible!==true||!m.mal_id)return null;
-  const titles=[m.title,m.original_title,m.mal_title,m.mal_title_english,m.mal_title_romanji,...(Array.isArray(m.titles)?m.titles:[])].filter(Boolean).map(String);
-  return{tmdbId:id,malId:String(m.mal_id),title:String(m.mal_title||m.title||""),titles:[...new Set(titles)],mediaType:"movie"};
+  const key="anikoto:mapm:"+id;
+  const hit=CACHE.get(key);
+  if(hit!==undefined)return hit;
+  const t0=Date.now();
+  const localP=localMovieMapperLookup(id).catch(()=>null);
+  const local=await withDeadline(localP,LOCAL_WAIT_MS);
+  if(local){
+    local.source="local";
+    log("LOCAL MAPPING HIT MAL="+local.malId+" (movie) "+(Date.now()-t0)+"ms");
+    CACHE.set(key,local,MAP_CACHE_MS);
+    return local
+  }
+  const [nf,al]=await Promise.all([
+    netlifyMovieLookup(id).catch(()=>null),
+    anilistMovieFallback(id,tmdbInfoP).catch(()=>null)
+  ]);
+  let out=nf||al;
+  if(!out){const late=await withDeadline(localP,200);if(late){late.source="local";out=late}}
+  CACHE.set(key,out||null,out?MAP_CACHE_MS:MAP_MISS_MS);
+  log("MOVIE MAPPER "+(Date.now()-t0)+"ms source="+((out&&out.source)||"miss"));
+  return out||null;
 }
 async function tmdbMovieTitle(id){
   const url="https://api.themoviedb.org/3/movie/"+encodeURIComponent(id)+"?api_key=68e094699525b18a70bab2f86b1fa706&language=en-US";
@@ -214,7 +397,7 @@ async function tmdbMovieTitle(id){
   if(!d||String(d.id)!==String(id))return null;
   return{title:String(d.title||""),originalTitle:String(d.original_title||"")};
 }
-async function findMovie(mapping,tmdbInfo){
+async function findMovieCandidates(mapping,tmdbInfo){
   const queries=[tmdbInfo&&tmdbInfo.title,tmdbInfo&&tmdbInfo.originalTitle,mapping.title,...mapping.titles].filter(Boolean);
   const unique=[...new Set(queries.map(x=>String(x).trim()).filter(Boolean))].slice(0,6);
   const cards=[],seen=new Set();
@@ -222,18 +405,14 @@ async function findMovie(mapping,tmdbInfo){
   for(const list of results)for(const c of list||[]){
     const href=String(c.href||"").toLowerCase();
     const pathParts=href.split(/[?#]/)[0].split("/").filter(Boolean);
-    if(!pathParts.some(part=>part==="movie"||part==="movies"))continue;
+    if(!pathParts.some(part=>part==="movie"||part==="movies"||part==="watch"))continue;
     if(!seen.has(c.href)){seen.add(c.href);cards.push(c)}
   }
-  const wanted=unique.map(normalizeTitle).filter(Boolean);
-  const scored=cards.map(c=>{
-    const name=normalizeTitle(c.name);
-    const score=wanted.reduce((best,t)=>Math.max(best,name===t?1000:(name.includes(t)||t.includes(name)?650:0)),0);
-    return{c,score}
-  }).filter(x=>x.score>=650).sort((a,b)=>b.score-a.score);
-  if(!scored.length)return null;
-  if(scored.length>1&&scored[0].score===scored[1].score&&normalizeTitle(scored[0].c.name)!==normalizeTitle(scored[1].c.name))return null;
-  return scored[0].c;
+  const wanted=unique.filter(Boolean);
+  const scored=cards.map(c=>({c,score:titleMatchScore(c.name,wanted)}))
+    .filter(x=>x.score>=600)
+    .sort((a,b)=>b.score-a.score);
+  return scored.map(x=>x.c);
 }
 
 /* ---------- Anikoto search / matching ---------- */
@@ -241,6 +420,26 @@ function normalizeTitle(s){
   let x=String(s||"").toLowerCase().replace(/&/g,"and");
   try{x=x.normalize("NFKD").replace(/[\u0300-\u036f]/g,"")}catch(e){/* Older runtimes may not support Unicode normalization. */}
   return x.replace(/[^a-z0-9]+/g,"").trim()
+}
+function titleTokens(s){
+  let x=String(s||"").toLowerCase().replace(/&/g,"and");
+  try{x=x.normalize("NFKD").replace(/[\u0300-\u036f]/g,"")}catch(e){}
+  return x.split(/[^a-z0-9]+/).filter(Boolean);
+}
+function titleMatchScore(name,targets){
+  const nt=normalizeTitle(name),a=titleTokens(name);
+  let best=0;
+  for(const t of targets){
+    if(nt===normalizeTitle(t)){best=Math.max(best,1000);continue}
+    const b=titleTokens(t);
+    if(a.length<2||b.length<2)continue;
+    const setB=new Set(b);
+    const inter=a.filter(x=>setB.has(x)).length;
+    if(inter<2)continue;
+    const cover=inter/Math.max(1,Math.min(a.length,b.length));
+    if(cover>=0.5)best=Math.max(best,Math.round(500+cover*200));
+  }
+  return best;
 }
 function searchTitleBase(s){
   return String(s||"").split(":")[0].replace(/\b(?:season|saison)\s*\d+\b/ig,"").replace(/\b\d+(?:st|nd|rd|th)\s+season\b/ig,"").trim()
@@ -891,7 +1090,15 @@ async function resolveMode(episodeId,isDub,quality){
 }
 
 /* ---------- Main ---------- */
-function getStreams(...args){return diagnostics.run(()=>getStreamsImpl(...args),args)}
+function getStreams(...args){
+  return diagnostics.run(()=>{
+    const p=getStreamsImpl(...args);
+    p.catch(()=>{});
+    let t;
+    const timeout=new Promise(r=>{t=setTimeout(()=>{log("HARD TIMEOUT "+HARD_TIMEOUT_MS+"ms");r([])},HARD_TIMEOUT_MS)});
+    return Promise.race([p,timeout]).finally(()=>clearTimeout(t));
+  },args)
+}
 async function getStreamsImpl(tmdbId,mediaType="tv",season=1,episode=1,settings={}){
   try{
     const type=String(mediaType||"tv").toLowerCase();
@@ -906,23 +1113,28 @@ async function getStreamsImpl(tmdbId,mediaType="tv",season=1,episode=1,settings=
       diagnostics.log('lookup.start',{mediaType:type,season:s,episode:e});
       log("REQUEST TMDB="+id+" type="+type+" S"+s+"E"+e);
       if(type==="movie"){
-        const [mapping,tmdbInfo]=await Promise.all([movieMapperLookup(id),tmdbMovieTitle(id)]);
+        const tmdbInfoP=tmdbMovieTitle(id);
+        const [mapping,tmdbInfo]=await Promise.all([movieMapperLookup(id,tmdbInfoP),tmdbInfoP]);
         diagnostics.log('mapping.lookup.complete',{found:!!mapping,mediaType:'movie'});
         if(!mapping||!tmdbInfo)return[];
-        const movieCard=await findMovie(mapping,tmdbInfo);
-        diagnostics.log('search.match.complete',{found:!!movieCard,mediaType:'movie'});
-        if(!movieCard)return[];
-        const animeUrl=absoluteUrl(movieCard.href),animeId=await getAnimeId(animeUrl);
-        if(!animeId)return[];
-        const items=await getEpisodes(animeId);
+        const candidates=await findMovieCandidates(mapping,tmdbInfo);
+        diagnostics.log('search.match.complete',{found:candidates.length>0,mediaType:'movie'});
+        if(!candidates.length)return[];
         const titleNeedles=[normalizeTitle(tmdbInfo.title),normalizeTitle(tmdbInfo.originalTitle),...mapping.titles.map(normalizeTitle)].filter(Boolean);
-        let item=items.find(x=>x.title&&titleNeedles.includes(normalizeTitle(x.title)));
-        if(!item&&items.length===1)item=items[0];
-        if(!item)return[];
         const modesList=modes(settings);
-        const out=(await Promise.all(modesList.map(isDub=>resolveMode(item.episodeId,isDub,qualitySetting(settings))))).flat();
-        const seen=new Set();
-        return out.filter(x=>x&&x.url&&!seen.has(x.name+"|"+x.url)&&seen.add(x.name+"|"+x.url));
+        for(const card of candidates.slice(0,3)){
+          const animeUrl=absoluteUrl(card.href),animeId=await getAnimeId(animeUrl);
+          if(!animeId)continue;
+          const items=await getEpisodes(animeId);
+          let item=items.find(x=>x.title&&titleNeedles.includes(normalizeTitle(x.title)));
+          if(!item&&items.length===1)item=items[0];
+          if(!item)continue;
+          const out=(await Promise.all(modesList.map(isDub=>resolveMode(item.episodeId,isDub,qualitySetting(settings))))).flat();
+          const seen=new Set();
+          const deduped=out.filter(x=>x&&x.url&&!seen.has(x.name+"|"+x.url)&&seen.add(x.name+"|"+x.url));
+          if(deduped.length)return deduped;
+        }
+        return [];
       }
       const mapperStarted=Date.now();
       const mapping=await mapperLookup(id,s,e);
