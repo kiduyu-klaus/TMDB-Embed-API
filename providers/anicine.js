@@ -3,6 +3,10 @@
  * Scrape logic from anicine.js (Nuvio AniCine scraper); logs [AniCine].
  */
 
+const diagnostics = require('../utils/providerTrace').createProviderTrace('AniCine');
+// Route the inlined scraper's fetch calls through providerTrace so request logs are kept.
+const fetch = (url, options) => diagnostics.fetch(url, options);
+
 // ==== 00-core.js ====
 // AniCine (anicine.live, formerly anicine.sbs) local scraper for Nuvio.
 // anicine.live is a Next.js shell that only iframes third-party embed hosts (it has no streams of its own). This plugin skips the
@@ -1796,3 +1800,18 @@ else { global.getStreams = getStreams; global.onSettings = onSettings; }
   if (hasModule) module.exports = { getStreams: getStreams, onSettings: onSettings };
   else { global.getStreams = getStreams; global.onSettings = onSettings; }
 })();
+
+// ---- providerTrace wrapper (diagnostics.run) ----
+var __anicineCore = module.exports.getStreams;
+var __anicineOnSettings = module.exports.onSettings;
+
+function anicineGetStreams(tmdbId, mediaType, season, episode) {
+  const args = [tmdbId, mediaType, season, episode];
+  return diagnostics.run(function () { return __anicineCore(tmdbId, mediaType, season, episode); }, args);
+}
+
+module.exports = {
+  getStreams: anicineGetStreams,
+  anicineGetStreams: anicineGetStreams,
+  onSettings: __anicineOnSettings,
+};
