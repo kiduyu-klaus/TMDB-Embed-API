@@ -64,10 +64,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
     var RESOLUTION_OPTIONS = [
         { settingKey: "res_2160p", resolution: "2160p", enabledByDefault: true },
         { settingKey: "res_1080p", resolution: "1080p", enabledByDefault: true },
-        { settingKey: "res_720p", resolution: "720p", enabledByDefault: false }
+        { settingKey: "res_720p", resolution: "720p", enabledByDefault: true }
     ];
     var ALWAYS_ENABLED_TRACKS = ["Original", "English Dub"];
-    var DEFAULT_ENABLED_TRACKS = ["Hindi Dub"];
     var KNOWN_RESOLUTIONS = ["2160", "1440", "1080", "720", "480", "360", "240"];
     var QUALITY_RANK = { "2160p": 5, "1440p": 4, "1080p": 3, "720p": 2, "480p": 1 };
     var BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -197,7 +196,11 @@ function getStreams(tmdbId, mediaType, season, episode) {
     }
 
     function toAudioDisplayName(rawName) {
-        return REGIONAL_AUDIO_LABELS[extractLanguageBase(rawName).toLowerCase()] || String(rawName).replace(/dub/g, "Audio");
+        var raw = String(rawName || "");
+        var base = extractLanguageBase(raw);
+        var regional = REGIONAL_AUDIO_LABELS[base.toLowerCase()];
+        if (/\ssub/i.test(raw)) return (regional || capitalize(base)) + " Hardsub";
+        return regional || capitalize(raw.replace(/dub/gi, "Audio"));
     }
 
     function toLanguageName(rawLanguage) {
@@ -214,7 +217,7 @@ function getStreams(tmdbId, mediaType, season, episode) {
         var label = toAudioTrackLabel(track.language);
         if (label === "Arabic Hardsub") return false;
         return ALWAYS_ENABLED_TRACKS.indexOf(label) !== -1 ||
-            readToggle(audioTrackSettingKey(label), DEFAULT_ENABLED_TRACKS.indexOf(label) !== -1);
+            readToggle(audioTrackSettingKey(label), true);
     }
 
     function utf8Bytes(text) {
@@ -1184,6 +1187,24 @@ function getStreams(tmdbId, mediaType, season, episode) {
                     return candidate.format === "MP4";
                 });
             }
+            console.log("[VidBox][track] " + track.language + " raw=" + streams.length + " res=" + enabled.length + " candidates=" + candidates.length);
+            if (!candidates.length && readToggle("res_720p", true)) {
+                var fallback = streams.filter(function (candidate) {
+                    for (var i = 0; i < RESOLUTION_OPTIONS.length; i++) {
+                        if (RESOLUTION_OPTIONS[i].resolution === candidate.resolution) return false;
+                    }
+                    return true;
+                });
+                var preferred = fallback.filter(function (candidate) {
+                    return dash ? candidate.format !== "MP4" : candidate.format !== "DASH";
+                });
+                if (preferred.length) fallback = preferred;
+                fallback.sort(function (a, b) {
+                    return resolutionRank(b.resolution) - resolutionRank(a.resolution);
+                });
+                candidates = fallback.slice(0, 1);
+                console.log("[VidBox][track] " + track.language + " fallback=" + (candidates.length ? candidates[0].resolution : "none"));
+            }
             if (!candidates.length) return [];
 
             var subtitlesPromise = readToggle("subtitles", false)
@@ -1256,7 +1277,9 @@ function getStreams(tmdbId, mediaType, season, episode) {
             if (!BLOCKING) getSession(playHeaders(subjectId, String(match.detailPath)));
             return detail.then(function (data) {
                 var subject = (data && data.subject) || {};
-                var enabledTracks = extractAudioTracks(subject, subjectId, String(match.detailPath)).filter(isTrackEnabled);
+                var allTracks = extractAudioTracks(subject, subjectId, String(match.detailPath));
+                var enabledTracks = allTracks.filter(isTrackEnabled);
+                console.log("[VidBox][audio] total=" + allTracks.length + " enabled=" + enabledTracks.length + " [" + enabledTracks.map(function (track) { return track.language; }).join(", ") + "]");
                 var context = { season: query.season, episode: query.episode };
                 return runAll(enabledTracks, function (track) {
                     return resolveAudioTrack(context, track);
@@ -1274,7 +1297,6 @@ function getStreams(tmdbId, mediaType, season, episode) {
 
 function onSettings() {
     var always = ["Original", "English Dub"];
-    var enabledByDefault = ["Hindi Dub"];
     var labels = [
         "Original",
         "Arabic Dub", "Bengali Dub", "English Dub", "Espa\u00F1ol [Latino]", "French Dub",
@@ -1300,12 +1322,12 @@ function onSettings() {
             description: "Shows DASH streams instead of MP4, falls back to MP4 if a track has no DASH"
         },
         { type: "header", label: "Resolutions" },
-        { type: "info", label: "Only the enabled resolutions are returned. Anything below 720p is always removed." },
+        { type: "info", label: "Only the enabled resolutions are returned. Dubs with no 720p+ source fall back to their best available stream." },
         { type: "toggle", key: "res_2160p", label: "2160p (4K)", defaultValue: true },
         { type: "toggle", key: "res_1080p", label: "1080p", defaultValue: true },
-        { type: "toggle", key: "res_720p", label: "720p", defaultValue: false },
+        { type: "toggle", key: "res_720p", label: "720p", defaultValue: true },
         { type: "header", label: "Audio tracks" },
-        { type: "info", label: "Original and English Dub are always on. Turned-off tracks are skipped entirely and never requested." }
+        { type: "info", label: "All available audio tracks are on by default. Turned-off tracks are skipped entirely and never requested." }
     ];
     labels.forEach(function (label) {
         if (always.indexOf(label) !== -1) return;
@@ -1313,7 +1335,7 @@ function onSettings() {
             type: "toggle",
             key: "dub_" + label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""),
             label: label,
-            defaultValue: enabledByDefault.indexOf(label) !== -1
+            defaultValue: true
         });
     });
     return Promise.resolve(layout);
