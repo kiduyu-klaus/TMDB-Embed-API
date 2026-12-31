@@ -3,6 +3,10 @@
  * cuebox.js (Nuvio Cuebox scraper). Keeps the [HDMovie2] logging layer.
  */
 
+const diagnostics = require('../utils/providerTrace').createProviderTrace('Cuebox');
+// Route the inlined scraper's fetch calls through providerTrace so request logs are kept.
+const fetch = (url, options) => diagnostics.fetch(url, options);
+
 /**
  * Cuebox (cuebox.tv) - Nuvio local scraper.
  *
@@ -932,8 +936,8 @@ var __cueboxOnSettings = module.exports.onSettings;
 
 function getCueboxStreams(tmdbId, mediaType, season, episode) {
   console.log(`[HDMovie2] Fetching streams for TMDB ID: ${tmdbId}, Type: ${mediaType}` + (mediaType === "tv" ? `, Season: ${season}, Episode: ${episode}` : ""));
-  return Promise.resolve()
-    .then(function () { return __cueboxCore(tmdbId, mediaType, season, episode); })
+  const args = [tmdbId, mediaType, season, episode];
+  return diagnostics.run(function () { return __cueboxCore(tmdbId, mediaType, season, episode); }, args)
     .then(function (streams) {
       var list = Array.isArray(streams) ? streams : [];
       console.log(`[HDMovie2] ${tmdbId} streams ready: ${list.length}`);

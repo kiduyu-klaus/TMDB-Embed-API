@@ -3,6 +3,10 @@
  * arrowtv.js (Nuvio Cinezo scraper). Keeps the [HDGharTV] logging layer.
  */
 
+const diagnostics = require('../utils/providerTrace').createProviderTrace('ArrowTV');
+// Route the inlined scraper's fetch calls through providerTrace so request logs are kept.
+const fetch = (url, options) => diagnostics.fetch(url, options);
+
 // ArrowTV (arrowtv.net) Nuvio local scraper.
 // arrowtv.net only wraps the Cinezo player (player.cinezo.live), which resolves streams from three public backends
 // by TMDB id. This plugin asks those backends directly with the headers the player sends (see README).
@@ -385,8 +389,8 @@ var __arrowtvOnSettings = module.exports.onSettings;
 
 function getArrowtvStreams(tmdbId, mediaType, season, episode) {
   console.log(`[HDGharTV] Fetching streams for TMDB ID: ${tmdbId}, Type: ${mediaType}` + (mediaType === "tv" ? `, Season: ${season}, Episode: ${episode}` : ""));
-  return Promise.resolve()
-    .then(function () { return __arrowtvCore(tmdbId, mediaType, season, episode); })
+  const args = [tmdbId, mediaType, season, episode];
+  return diagnostics.run(function () { return __arrowtvCore(tmdbId, mediaType, season, episode); }, args)
     .then(function (streams) {
       var list = Array.isArray(streams) ? streams : [];
       console.log(`[HDGharTV] ${tmdbId} streams ready: ${list.length}`);
