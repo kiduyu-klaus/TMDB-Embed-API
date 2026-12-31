@@ -40,6 +40,7 @@ const DEFAULT_PROVIDER_MAP = {
     "a111477": ["movies_tv"],
     "allwish": ["Anime"],
     "anikage": ["Anime"],
+    "anicine": ["Anime"],
     "anikoto": ["Anime"],
     "anime-dekho": ["Anime"],
     "animekai": ["Anime"],

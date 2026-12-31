@@ -112,6 +112,7 @@ const providerFunctionMap = {
   'vegamovies.js': 'getStreams',
   'vidbolt.js': 'getStreams',
   'anikage.js': 'getStreams',
+  'anicine.js': 'getStreams',
   'animepika.js': 'getStreams',
   'anipm.js': 'getStreams',
   'toonix.js': 'getStreams',
