@@ -65,7 +65,7 @@ const DEFAULT_PROVIDER_MAP = {
     "duro": ["movies_tv"],
     "flixcloud": ["Anime"],
     "framextv": ["movies_tv"],
-    "hdghartv": ["movies_tv"],
+    "arrowtv": ["movies_tv"],
     "hdmovie2": ["Movies"],
     "hexa": ["movies_tv"],
     "hianime": ["Anime"],

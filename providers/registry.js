@@ -83,7 +83,7 @@ const providerFunctionMap = {
   'streamflix.js': 'getStreamflixStreams',
   'vaplayer.js': 'getVaplayerStreams',
   'castletv.js': 'getCastletvStreams',
-  'hdghartv.js': 'getHdghartvStreams',
+  'arrowtv.js': 'getArrowtvStreams',
   'netmirror.js': 'getNetmirrorStreams',
   'onetouchtv.js': 'getOnetouchtvStreams',
   'zxcstreams.js': 'getZxcstreamsStreams',

@@ -78,7 +78,7 @@
   "enableNetmirrorProvider": true,
   "enableCastletvProvider": true,
   "enableOnetouchtvProvider": false,
-  "enableHdghartvProvider": false,
+  "enableArrowtvProvider": true,
   "enableStreamflixProvider": false,
   "enableZxcstreamsProvider": false,
   "enableAnime-dekhoProvider": false,
@@ -234,7 +234,7 @@
     "framextv": [
       "movies_tv"
     ],
-    "hdghartv": [
+    "arrowtv": [
       "movies_tv"
     ],
     "hdmovie2": [
