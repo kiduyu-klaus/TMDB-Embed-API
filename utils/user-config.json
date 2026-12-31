@@ -95,7 +95,7 @@
   "vidloveProxyEnabled": false,
   "enableVidrockProvider": true,
   "enableVegamoviesProvider": false,
-  "enableHdmovie2Provider": false,
+  "enableCueboxProvider": true,
   "enableFramextvProvider": true,
   "enableMoviesdrive1Provider": false,
   "enableMoviesjoyProvider": false,
@@ -237,8 +237,8 @@
     "arrowtv": [
       "movies_tv"
     ],
-    "hdmovie2": [
-      "Movies"
+    "cuebox": [
+      "movies_tv"
     ],
     "hexa": [
       "movies_tv"

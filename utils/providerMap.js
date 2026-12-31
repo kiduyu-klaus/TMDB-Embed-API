@@ -66,7 +66,7 @@ const DEFAULT_PROVIDER_MAP = {
     "flixcloud": ["Anime"],
     "framextv": ["movies_tv"],
     "arrowtv": ["movies_tv"],
-    "hdmovie2": ["Movies"],
+    "cuebox": ["movies_tv"],
     "hexa": ["movies_tv"],
     "hianime": ["Anime"],
     "kickassanime": ["Anime"],

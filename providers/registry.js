@@ -54,7 +54,7 @@ const providerCache = new Map();
 const providerFunctionMap = {
   'framextv.js': 'getStreams',
   'superstream.js': 'getSuperstreamStreams',
-  'hdmovie2.js': 'getHdmovie2Streams',
+  'cuebox.js': 'getCueboxStreams',
   'vidbox.js': 'getVidboxStreams',
   'vidrock.js': 'getVidrockStreams',
   'cinestream.js': 'getcinestreams',
