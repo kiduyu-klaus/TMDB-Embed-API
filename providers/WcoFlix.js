@@ -31,8 +31,14 @@ function buildHeaders(referer) {
 // Cloudflare "Just a moment..." page, so requests fall back to curl (accepted).
 function curlText(url, headers) {
     return new Promise((resolve, reject) => {
-        const args = ['-sS', '--compressed', '-m', String(CURL_TIMEOUT_SECONDS)];
-        for (const [key, value] of Object.entries(headers || {})) {
+        // Some bundled curl builds lack zlib and reject --compressed before
+        // making a request. Ask the origin for an uncompressed response instead.
+        const args = ['-sS', '-m', String(CURL_TIMEOUT_SECONDS)];
+        const curlHeaders = { ...(headers || {}) };
+        if (!Object.keys(curlHeaders).some((key) => key.toLowerCase() === 'accept-encoding')) {
+            curlHeaders['Accept-Encoding'] = 'identity';
+        }
+        for (const [key, value] of Object.entries(curlHeaders)) {
             args.push('-H', `${key}: ${value}`);
         }
         args.push(url);
