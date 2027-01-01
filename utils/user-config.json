@@ -359,5 +359,168 @@
   "enableMovieboxProvider": true,
   "enableMappleProvider": true,
   "enableVidboltProvider": true,
-  "enableVidlyProvider": true
+  "enableVidlyProvider": true,
+  "fastloadResults": {
+    "completedAt": "2027-01-01T01:27:07.877Z",
+    "category": "anime",
+    "checkCount": 2,
+    "rows": [
+      {
+        "rank": 1,
+        "provider": "megaplay",
+        "category": "anime",
+        "average": 1830,
+        "successfulChecks": 2,
+        "streams": 4,
+        "sampleTimes": [
+          2392,
+          1267
+        ]
+      },
+      {
+        "rank": 2,
+        "provider": "kickassanime",
+        "category": "anime",
+        "average": 3101,
+        "successfulChecks": 2,
+        "streams": 1,
+        "sampleTimes": [
+          1655,
+          4546
+        ]
+      },
+      {
+        "rank": 3,
+        "provider": "animeonsen",
+        "category": "anime",
+        "average": 6474,
+        "successfulChecks": 2,
+        "streams": 2,
+        "sampleTimes": [
+          5767,
+          7181
+        ]
+      },
+      {
+        "rank": 4,
+        "provider": "anikage",
+        "category": "anime",
+        "average": 7174,
+        "successfulChecks": 2,
+        "streams": 4,
+        "sampleTimes": [
+          11996,
+          2352
+        ]
+      },
+      {
+        "rank": 5,
+        "provider": "hianime",
+        "category": "anime",
+        "average": 9678,
+        "successfulChecks": 2,
+        "streams": 8,
+        "sampleTimes": [
+          9502,
+          9853
+        ]
+      },
+      {
+        "rank": 6,
+        "provider": "anilight",
+        "category": "anime",
+        "average": 10497,
+        "successfulChecks": 2,
+        "streams": 8,
+        "sampleTimes": [
+          17591,
+          3403
+        ]
+      },
+      {
+        "rank": 7,
+        "provider": "animekai",
+        "category": "anime",
+        "average": 12929,
+        "successfulChecks": 2,
+        "streams": 4,
+        "sampleTimes": [
+          17934,
+          7924
+        ]
+      },
+      {
+        "rank": 8,
+        "provider": "toonix",
+        "category": "anime",
+        "average": 13210,
+        "successfulChecks": 2,
+        "streams": 15,
+        "sampleTimes": [
+          18848,
+          7572
+        ]
+      },
+      {
+        "rank": 9,
+        "provider": "animepika",
+        "category": "anime",
+        "average": 16559,
+        "successfulChecks": 2,
+        "streams": 3,
+        "sampleTimes": [
+          19018,
+          14100
+        ]
+      },
+      {
+        "rank": 10,
+        "provider": "moviebox",
+        "category": "anime",
+        "average": 17116,
+        "successfulChecks": 2,
+        "streams": 6,
+        "sampleTimes": [
+          8482,
+          25749
+        ]
+      },
+      {
+        "rank": 11,
+        "provider": "anicine",
+        "category": "anime",
+        "average": 17630,
+        "successfulChecks": 2,
+        "streams": 7,
+        "sampleTimes": [
+          26006,
+          9254
+        ]
+      },
+      {
+        "rank": 12,
+        "provider": "toonworld4all",
+        "category": "anime",
+        "average": 25665,
+        "successfulChecks": 2,
+        "streams": 4,
+        "sampleTimes": [
+          24902,
+          26428
+        ]
+      },
+      {
+        "rank": 13,
+        "provider": "reanime",
+        "category": "anime",
+        "average": 30358,
+        "successfulChecks": 1,
+        "streams": 5,
+        "sampleTimes": [
+          null,
+          30358
+        ]
+      }
+    ]
+  }
 }
