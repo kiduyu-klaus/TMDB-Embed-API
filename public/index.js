@@ -1835,7 +1835,9 @@ function renderEndpoints(endpoints){
 			try {
 				const saved = await saveFastloadResults(groups, categories, selector.value, count);
 				renderFastloadSaved(saved);
-				status.textContent = `Fastload check complete. ${tasks.length} providers checked; saved ${saved.rows.length} with streams.`;
+				const disabled = Array.isArray(saved.disabledProviders) ? saved.disabledProviders : [];
+				status.textContent = `Fastload check complete. ${tasks.length} providers checked; saved ${saved.rows.length} with streams`
+					+ (disabled.length ? `; disabled ${disabled.length} with no streams.` : '.');
 			} catch(error){
 				status.textContent = `Fastload check complete, but saving results failed: ${error.message}`;
 				status.classList.add('is-error');
@@ -1966,6 +1968,24 @@ function renderEndpoints(endpoints){
                        renderFastloadSaved(null);
                }
        }
+       function fastloadZeroStreamProviders(groups, categories){
+               const totals = new Map();
+               categories.forEach(category=>{
+                       (groups[category] || []).forEach(result=>{
+                               if(!result || result.disabled || !result.done) return;
+                               const name = result.name || (result.provider && result.provider.name);
+                               if(!name) return;
+                               const total = totals.get(name) || { streams: 0, successes: 0 };
+                               total.streams += Number(result.streamCount) || 0;
+                               total.successes += Number(result.successCount) || 0;
+                               totals.set(name, total);
+                       });
+               });
+               if(![...totals.values()].some(total => total.successes > 0)) return [];
+               return [...totals.entries()]
+                       .filter(([, total]) => total.streams === 0)
+                       .map(([name]) => name);
+       }
        async function saveFastloadResults(groups, categories, selection, checkCount){
 		const rows = [];
 		categories.forEach(category=>{
@@ -1986,12 +2006,17 @@ function renderEndpoints(endpoints){
 				});
 			});
 		});
-		const payload = { completedAt: new Date().toISOString(), category: selection, checkCount, rows };
-		const response = await fetch(U('/api/config'), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ fastloadResults: payload }) });
+		const disabledProviders = fastloadZeroStreamProviders(groups, categories);
+		const payload = { completedAt: new Date().toISOString(), category: selection, checkCount, rows, disabledProviders };
+		const patch = { fastloadResults: payload };
+		disabledProviders.forEach(name=>{
+			patch[`enable${name.charAt(0).toUpperCase() + name.slice(1)}Provider`] = false;
+		});
+		const response = await fetch(U('/api/config'), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(patch) });
 		const data = await response.json().catch(()=>null);
 		if(!response.ok || !data || data.success !== true) throw new Error(data && data.error || `HTTP ${response.status}`);
 		return payload;
-	}
+       }
 	function bindFastload(){
 		document.getElementById('runFastloadBtn')?.addEventListener('click',runFastload);
 		document.getElementById('fastloadCheckCount')?.addEventListener('change',onFastloadSelectionChange);
