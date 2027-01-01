@@ -5,6 +5,9 @@ const json5 = require('json5');
 const stringSimilarity = require('string-similarity');
 
 const { getTmdbApiKey } = require('../utils/tmdbKey');
+const diagnostics = require('../utils/providerTrace').createProviderTrace('flixcloud', { redact: false });
+const tracedGet = (url, options = {}) => diagnostics.axiosGet(axios, url, options);
+const tracedPost = (url, data, options = {}) => diagnostics.axiosPost(axios, url, data, options);
 
 
 
@@ -164,7 +167,7 @@ async function fetchTmdbMetadata(tmdbId, type) {
 
     if (!apiKey) throw new Error('TMDB API key is not configured');
 
-    const response = await axios.get(`https://api.themoviedb.org/3/${type}/${encodeURIComponent(tmdbId)}`, {
+    const response = await tracedGet(`https://api.themoviedb.org/3/${type}/${encodeURIComponent(tmdbId)}`, {
 
         params: { api_key: apiKey },
 
@@ -186,7 +189,7 @@ async function fetchTmdbMetadata(tmdbId, type) {
 
 async function findReanimeCandidate(tmdbId, title, year, type, seasonNum) {
 
-    const searchResponse = await axios.get(`${REANIME_BASE}/api/v1/search`, {
+    const searchResponse = await tracedGet(`${REANIME_BASE}/api/v1/search`, {
 
         headers: REANIME_HEADERS,
 
@@ -212,7 +215,7 @@ async function findReanimeCandidate(tmdbId, title, year, type, seasonNum) {
 
         try {
 
-            const response = await axios.get(`${REANIME_BASE}/api/v1/anime/${encodeURIComponent(item.anime_id)}`, {
+            const response = await tracedGet(`${REANIME_BASE}/api/v1/anime/${encodeURIComponent(item.anime_id)}`, {
 
                 headers: REANIME_HEADERS,
 
@@ -286,7 +289,7 @@ async function findFlixcloudEmbedUrls(tmdbId, title, year, type, seasonNum, epis
     let anilistId = Number(candidate.anilist_id || 0);
     if (!Number.isInteger(episode) || episode < 1 || anilistId < 1) return [];
 
-    const fetchServers = async (id, episodeNumber) => axios.get(`${REANIME_BASE}/api/flix/${id}/${episodeNumber}`, {
+    const fetchServers = async (id, episodeNumber) => tracedGet(`${REANIME_BASE}/api/flix/${id}/${episodeNumber}`, {
         headers: REANIME_HEADERS,
         timeout: 30000
     });
@@ -361,7 +364,7 @@ async function findFlixcloudEmbedUrls(tmdbId, title, year, type, seasonNum, epis
 
 async function resolveFlixcloudUrl(embedUrl) {
 
-    const pageResponse = await axios.get(embedUrl, {
+    const pageResponse = await tracedGet(embedUrl, {
 
         headers: FLIXCLOUD_HEADERS,
 
@@ -399,7 +402,7 @@ async function resolveFlixcloudUrl(embedUrl) {
 
     const tokenPath = `${ENC_DEC_API}/dec-flixcloud?type=token`;
 
-    const tokenResponse = await axios.post(tokenPath, { data: embeddedData }, { timeout: 30000 });
+    const tokenResponse = await tracedPost(tokenPath, { data: embeddedData }, { timeout: 30000 });
 
     const tokenData = validateEncDec(tokenResponse.data, tokenPath);
 
@@ -407,7 +410,7 @@ async function resolveFlixcloudUrl(embedUrl) {
 
 
 
-    const encryptedResponse = await axios.get(`${FLIXCLOUD_BASE}/api/m3u8/${encodeURIComponent(tokenData.token)}`, {
+    const encryptedResponse = await tracedGet(`${FLIXCLOUD_BASE}/api/m3u8/${encodeURIComponent(tokenData.token)}`, {
 
         headers: FLIXCLOUD_HEADERS,
 
@@ -417,7 +420,7 @@ async function resolveFlixcloudUrl(embedUrl) {
 
     const streamPath = `${ENC_DEC_API}/dec-flixcloud?type=stream`;
 
-    const streamResponse = await axios.post(streamPath, {
+    const streamResponse = await tracedPost(streamPath, {
 
         data: {
 
@@ -457,7 +460,7 @@ async function isPlayableManifest(manifestUrl, headers) {
 
     try {
 
-        const masterResponse = await axios.get(manifestUrl, {
+        const masterResponse = await tracedGet(manifestUrl, {
 
             headers,
 
@@ -479,7 +482,7 @@ async function isPlayableManifest(manifestUrl, headers) {
 
         const childUrl = new URL(childLine.trim(), manifestUrl).href;
 
-        const mediaResponse = await axios.get(childUrl, {
+        const mediaResponse = await tracedGet(childUrl, {
 
             headers,
 
@@ -501,7 +504,7 @@ async function isPlayableManifest(manifestUrl, headers) {
 
         const segmentUrl = new URL(segmentLine.trim(), childUrl).href;
 
-        const segmentResponse = await axios.get(segmentUrl, {
+        const segmentResponse = await tracedGet(segmentUrl, {
 
             headers: { ...headers, Range: 'bytes=0-1023' },
 
@@ -528,6 +531,11 @@ async function isPlayableManifest(manifestUrl, headers) {
 
 
 async function getFlixcloudStreams(tmdbId, mediaType = 'movie', seasonNum = null, episodeNum = null) {
+    const args = [tmdbId, mediaType, seasonNum, episodeNum];
+    return diagnostics.run(() => getFlixcloudStreamsImpl(...args), args);
+}
+
+async function getFlixcloudStreamsImpl(tmdbId, mediaType = 'movie', seasonNum = null, episodeNum = null) {
 
     const type = mediaType === 'tv' || mediaType === 'series' ? 'tv' : 'movie';
 
