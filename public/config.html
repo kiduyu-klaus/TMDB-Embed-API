@@ -878,12 +878,18 @@
   <!-- Provider Test Modal.
        The test buttons are rendered by public/index.js from the Provider Map:
        Movies -> movie test, Tv -> series test, movies_tv -> both,
-       Anime -> anime test as a movie and as a series. -->
+       Anime -> anime test as a movie and as a series.
+       The TMDB ID input defaults per category and can be overridden. -->
   <div id="providerTestModal" class="modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="providerTestTitle">
     <div class="modal-backdrop"></div>
     <div class="modal-window">
       <h3 id="providerTestTitle">Test Provider</h3>
       <p class="modal-text">The request will open in a new tab using the configured stream token.</p>
+      <div class="provider-test-tmdb">
+        <label for="providerTestTmdbId">TMDB ID</label>
+        <input class="form-control" type="text" inputmode="numeric" id="providerTestTmdbId" placeholder="550" autocomplete="off" aria-describedby="providerTestTmdbHint" />
+        <p class="hint" id="providerTestTmdbHint">Used by every test button; defaults follow the provider category map.</p>
+      </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-outline-primary" id="cancelProviderTestBtn">Cancel</button>
       </div>

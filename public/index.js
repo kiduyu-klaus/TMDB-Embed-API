@@ -746,11 +746,17 @@ const REDACTED_TOKEN = '(set — admin session required)';
 	}
 	let providerTestName = '';
 	let providerTestTests = [];
+	let providerTestCaps = null;
+	let providerTestDefaultId = '550';
+	let providerTestIdTouched = false;
+	const PROVIDER_TEST_DEFAULTS = { movie:'550', series:'1622', 'anime-movie':'372058', 'anime-tv':'1429' };
 	function closeProviderTestDialog(){
 		const modal = document.getElementById('providerTestModal');
 		if(modal){ modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); }
 		providerTestName = '';
 		providerTestTests = [];
+		providerTestCaps = null;
+		providerTestIdTouched = false;
 	}
 	// The category vocabulary changed with the Provider Map. The legacy map
 	// used 'MoviesTv'/'Anime'; the new map uses 'Movies'/'Tv'/'movies_tv'/'Anime'.
@@ -777,14 +783,44 @@ const REDACTED_TOKEN = '(set — admin session required)';
 	//   movies_tv -> movie test and series test
 	//   Anime     -> anime test, as an anime movie and as an anime series
 	// A provider with several categories gets one button per applicable test.
-	function providerTestPlan(caps, providerName){
-		const enc = encodeURIComponent(providerName);
+	function providerTestPlan(caps, tmdbId, useDefaults){
+		const fallbackId = String(tmdbId || '').trim() || '—';
+		const idFor = (type) => useDefaults ? (PROVIDER_TEST_DEFAULTS[type] || fallbackId) : fallbackId;
 		const tests = [];
-		if(caps.movie) tests.push({ id:'movie', label:'Movie · TMDB 550', path:`/api/streams/${enc}/movie/550` });
-		if(caps.tv) tests.push({ id:'series', label:'TV · TMDB 1622 S01E04', path:`/api/streams/${enc}/series/1622?season=1&episode=4` });
-		if(caps.anime) tests.push({ id:'anime-movie', label:'Anime movie · TMDB 372058', path:`/api/streams/${enc}/anime/372058` });
-		if(caps.anime) tests.push({ id:'anime-tv', label:'Anime TV · TMDB 1429 S01E04', path:`/api/streams/${enc}/anime/1429?season=1&episode=4` });
+		if(caps.movie) tests.push({ id:'movie', type:'movie', label:`Movie · TMDB ${idFor('movie')}` });
+		if(caps.tv) tests.push({ id:'series', type:'series', label:`TV · TMDB ${idFor('series')} S01E04` });
+		if(caps.anime) tests.push({ id:'anime-movie', type:'anime-movie', label:`Anime movie · TMDB ${idFor('anime-movie')}` });
+		if(caps.anime) tests.push({ id:'anime-tv', type:'anime-tv', label:`Anime TV · TMDB ${idFor('anime-tv')} S01E04` });
 		return tests;
+	}
+	function providerTestPath(test, providerName, tmdbId){
+		const enc = encodeURIComponent(providerName);
+		const id = encodeURIComponent(String(tmdbId || '').trim());
+		switch(test.type){
+			case 'movie': return `/api/streams/${enc}/movie/${id}`;
+			case 'series': return `/api/streams/${enc}/series/${id}?season=1&episode=4`;
+			case 'anime-movie': return `/api/streams/${enc}/anime/${id}`;
+			case 'anime-tv': return `/api/streams/${enc}/anime/${id}?season=1&episode=4`;
+			default: return null;
+		}
+	}
+	// The TMDB ID defaults follow the provider's category map: Movies use a
+	// movie ID, Tv a series ID, and Anime the anime movie ID (the TV button is
+	// still available and the hint lists both anime defaults).
+	function pickProviderTestDefaultId(caps){
+		if(caps.movie) return PROVIDER_TEST_DEFAULTS.movie;
+		if(caps.tv) return PROVIDER_TEST_DEFAULTS.series;
+		if(caps.anime) return PROVIDER_TEST_DEFAULTS['anime-movie'];
+		return PROVIDER_TEST_DEFAULTS.movie;
+	}
+	function providerTestIdHint(caps){
+		const parts = [];
+		if(caps.movie) parts.push(`movie ${PROVIDER_TEST_DEFAULTS.movie}`);
+		if(caps.tv) parts.push(`TV ${PROVIDER_TEST_DEFAULTS.series}`);
+		if(caps.anime) parts.push(`anime movie ${PROVIDER_TEST_DEFAULTS['anime-movie']} / anime TV ${PROVIDER_TEST_DEFAULTS['anime-tv']}`);
+		return parts.length
+			? `Each button uses its category default unless you type an ID. Defaults: ${parts.join(', ')}.`
+			: 'Each button uses its category default unless you type an ID.';
 	}
 	// The test buttons are rendered from the plan, so the modal only ever
 	// offers the tests the provider actually supports. They live in the
@@ -826,8 +862,18 @@ const REDACTED_TOKEN = '(set — admin session required)';
 		// the map could not be read). Offer both tests instead of opening a
 		// modal with nothing to click.
 		const effective = caps.unknown ? { movie:true, tv:true, anime:false } : caps;
-		const tests = providerTestPlan(effective, providerName);
+		providerTestCaps = effective;
+		providerTestDefaultId = pickProviderTestDefaultId(effective);
+		providerTestIdTouched = false;
 		providerTestName = providerName;
+		const idInput = document.getElementById('providerTestTmdbId');
+		if(idInput){
+			idInput.value = providerTestDefaultId;
+			idInput.setAttribute('aria-invalid','false');
+		}
+		const hint = document.getElementById('providerTestTmdbHint');
+		if(hint) hint.textContent = providerTestIdHint(effective);
+		const tests = providerTestPlan(effective, providerTestDefaultId, true);
 		providerTestTests = tests;
 		if(title) title.textContent = `Test ${providerName}`;
 		if(text){
@@ -840,6 +886,18 @@ const REDACTED_TOKEN = '(set — admin session required)';
 		modal.classList.add('show');
 		modal.setAttribute('aria-hidden','false');
 	}
+	document.addEventListener('input',(e)=>{
+		if(e.target.id !== 'providerTestTmdbId' || !providerTestName) return;
+		const digits = e.target.value.replace(/[^\d]/g,'');
+		if(digits !== e.target.value) e.target.value = digits;
+		e.target.setAttribute('aria-invalid','false');
+		providerTestIdTouched = true;
+		const hint = document.getElementById('providerTestTmdbHint');
+		if(hint && providerTestCaps) hint.textContent = providerTestIdHint(providerTestCaps);
+		const tests = providerTestPlan(providerTestCaps || { movie:true, tv:true, anime:false }, e.target.value, false);
+		providerTestTests = tests;
+		renderProviderTestButtons(tests);
+	});
 	// If the browser blocks the popup (common on mobile), the user still needs
 	// a way to reach the test. Show a tappable link to the exact same URL.
 	let providerTestFallbackTimer = null;
@@ -869,7 +927,24 @@ const REDACTED_TOKEN = '(set — admin session required)';
 		if(!providerTestName) return;
 		const test = providerTestTests.find(t => t.id === testId);
 		if(!test) return;
-		const url = new URL(U(test.path), window.location.origin);
+		const idInput = document.getElementById('providerTestTmdbId');
+		const useDefault = !providerTestIdTouched;
+		const tmdbId = useDefault
+			? (PROVIDER_TEST_DEFAULTS[test.type] || providerTestDefaultId)
+			: (idInput ? idInput.value.trim() : providerTestDefaultId);
+		if(useDefault && idInput) idInput.value = tmdbId;
+		if(!/^\d+$/.test(tmdbId)){
+			if(idInput){
+				idInput.setAttribute('aria-invalid','true');
+				idInput.focus();
+			}
+			const hint = document.getElementById('providerTestTmdbHint');
+			if(hint) hint.textContent = 'Enter a numeric TMDB ID before running the test.';
+			return;
+		}
+		const path = providerTestPath(test, providerTestName, tmdbId);
+		if(!path) return;
+		const url = new URL(U(path), window.location.origin);
 		const token = currentStreamTokenHash();
 		if(token) url.searchParams.set('token', token);
 		closeProviderTestDialog();

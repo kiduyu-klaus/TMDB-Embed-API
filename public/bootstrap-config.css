@@ -573,6 +573,30 @@
   padding:clamp(20px,4vw,30px);
   background:var(--bg-alt);
 }
+.config-page .provider-test-tmdb {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin:0 0 14px;
+}
+.config-page .provider-test-tmdb label {
+  font-size:.78rem;
+  font-weight:600;
+  letter-spacing:.4px;
+  text-transform:uppercase;
+  color:var(--text-dim);
+}
+.config-page .provider-test-tmdb .form-control { max-width:220px; }
+.config-page .provider-test-tmdb .hint {
+  margin:0;
+  font-size:.72rem;
+  line-height:1.4;
+  color:var(--text-dim);
+}
+.config-page .provider-test-tmdb .form-control[aria-invalid="true"] {
+  border-color:#e5484d;
+  box-shadow:0 0 0 .2rem color-mix(in srgb,#e5484d 18%,transparent);
+}
 .config-page .modal-actions { flex-wrap:wrap; }
 .config-page #panel-keys .field,
 .config-page #panel-core .field,
