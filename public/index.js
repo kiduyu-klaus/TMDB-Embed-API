@@ -1438,7 +1438,11 @@ async function loadEndpoints(){
 		if(!response.ok) throw new Error(`HTTP ${response.status}`);
 		const data=await response.json();
 		if(!data.success) throw new Error(data.error || 'Status error');
-		renderEndpoints(data.endpoints || []);
+		const entries = Array.isArray(data.endpoints) ? data.endpoints.slice() : [];
+		if(!entries.some(entry => String(entry).includes('/api/fastload/results'))){
+			entries.push('GET /api/fastload/results');
+		}
+		renderEndpoints(entries);
 	}catch(error){
 		list.replaceChildren();
 		const failure=document.createElement('div');
