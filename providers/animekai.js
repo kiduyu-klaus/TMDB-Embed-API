@@ -5,7 +5,10 @@ const tmdb = require('../utils/tmdb');
 const { applyAnimeStreamHeaders } = require('../utils/animeStreamHeaders');
 const { seasonNumbers: parseSeasonNumbers, selectSeasonPart } = require('../utils/animeSeasonParts');
 
-const ANIKAI_BASE = 'https://anikai.co.in';
+const ANIKAI_BASE = 'https://anikai.org';
+const ANIKAI_PLAYER_DEFAULT = 'https://play.anikai.org';
+// AES-256-GCM key used by play.anikai.org to encrypt the player URL in /get/ responses.
+const ANIKAI_PLAYER_KEY = Buffer.from('3cd32c1707da80afcc7cc8783308b2b58da1c3ccaf39f2129b58a23f05c472fa', 'hex');
 const MEGAPLAY_AES_KEY = 'i?LMTAx0Q6,:}50U';
 const MEGAPLAY_AES_IV = "W0;27ToaUpl_P%'c";
 const SUBTITLE_LANGUAGES = {
@@ -290,11 +293,32 @@ function normalize(str) {
     return out;
 }
 
-// AnimeKai has used both legacy .aitem cards and current WordPress .bsx cards.
-// Parse attributes independent of their order and keep both layouts supported.
+// anikai.org renders search hits as <article class="anime-card">. Legacy
+// .aitem/.bsx layouts are still parsed for older mirrors.
 function parseAnimeKaiSearchResults(html) {
     const $ = cheerio.load(html || '');
     const results = [];
+
+    $('article.anime-card').each((_, card) => {
+        const $card = $(card);
+        const titleLink = $card.find('h2.card-title a').first();
+        const href = $card.find('a.poster-link').first().attr('href') || titleLink.attr('href');
+        const title = titleLink.attr('data-title-en') || titleLink.attr('data-title-jp') || titleLink.text().trim();
+        if (!href || !title) return;
+
+        try {
+            results.push({
+                href: new URL(href, ANIKAI_BASE).href,
+                title: title.trim(),
+                type: $card.find('.card-format').first().text().trim().toLowerCase(),
+                animeId: $card.attr('data-id') || ''
+            });
+        } catch (error) {
+            logWarn(`parseAnimeKaiSearchResults() skipped invalid href: ${error.message}`);
+        }
+    });
+
+    if (results.length) return results;
 
     $('.aitem, .bsx').each((_, card) => {
         const anchor = $(card).find('a.title, a.tip').first();
@@ -325,11 +349,18 @@ function matchAnimeSearchResults(results, title, seasonNum = 1, seasonName = nul
     const normalizedTitle = normalize(title);
     const normalizedSeasonName = seasonName ? normalize(seasonName) : '';
 
-    return results.filter((result) => {
+    const canonicalMovieTitle = (value) => value
+        .replace(/\b(?:dub|dubbed|sub|subbed)\b/g, '')
+        .replace(/\bthe movie\b/g, '')
+        .replace(/\bmovie\b/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const matched = results.filter((result) => {
         const normalizedResult = normalize(result.title);
         if (mediaType === 'movie') {
-            const movieTitle = normalizedResult.replace(/\b(?:dub|dubbed|sub|subbed)\b/g, '').replace(/\s+/g, ' ').trim();
-            return (!result.type || result.type === 'movie') && movieTitle === normalizedTitle;
+            return (!result.type || result.type === 'movie') &&
+                canonicalMovieTitle(normalizedResult) === canonicalMovieTitle(normalizedTitle);
         }
         if (!normalizedResult.includes(normalizedTitle)) return false;
         if (result.type && result.type !== 'tv') return false;
@@ -345,6 +376,14 @@ function matchAnimeSearchResults(results, title, seasonNum = 1, seasonName = nul
 
         return true;
     });
+
+    // Season 1 cards carry no season number, so OADs/specials whose titles merely
+    // contain the series name also pass the filter. Prefer the exact base title.
+    if (Number(seasonNum || 1) === 1 && mediaType !== 'movie') {
+        const exact = matched.filter((result) => normalize(result.title) === normalizedTitle);
+        if (exact.length) return exact;
+    }
+    return matched;
 }
 
 function findEpisodeUrl(html, episodeNum, baseUrl) {
@@ -404,6 +443,96 @@ function extractAnimeKaiServerOptions(html) {
     return servers;
 }
 
+function parseAnikaiWatchPage(html) {
+    const $ = cheerio.load(html || '');
+    const root = $('#watch-page').first();
+    if (!root.length) return null;
+
+    const player = (root.attr('data-player') || ANIKAI_PLAYER_DEFAULT).replace(/\/+$/, '');
+    const servers = [];
+    $('.server-options button[data-server]').each((_, button) => {
+        const el = $(button);
+        if (el.attr('disabled') != null) return;
+        const value = String(el.attr('data-server') || '').trim();
+        if (value && !servers.includes(value)) servers.push(value);
+    });
+    const audios = [];
+    $('.server-options button[data-audio]').each((_, button) => {
+        const value = String($(button).attr('data-audio') || '').trim().toLowerCase();
+        if (value && !audios.includes(value)) audios.push(value);
+    });
+    const defaultServer = String(root.attr('data-server-default') || '').trim();
+    if (!servers.length && defaultServer) servers.push(defaultServer);
+
+    return {
+        animeId: String(root.attr('data-id') || '').trim(),
+        seal: String(root.attr('data-seal') || '').trim(),
+        player,
+        defaultServer,
+        servers,
+        audios: audios.length ? audios : ['sub']
+    };
+}
+
+async function fetchAnikaiEpisodes(animeId) {
+    if (!animeId) return [];
+    const url = `${ANIKAI_BASE}/episodes/${encodeURIComponent(animeId)}.json`;
+    const { data, status } = await axios.get(url, { headers: ANIKAI_HEADERS, timeout: 15000, validateStatus: () => true });
+    if (status !== 200 || !Array.isArray(data)) {
+        logWarn(`fetchAnikaiEpisodes() ${url} status=${status} payload=${typeof data}`);
+        return [];
+    }
+    return data.map((entry) => {
+        if (!Array.isArray(entry)) return null;
+        const number = Number(entry[0]);
+        if (!Number.isFinite(number)) return null;
+        return { number, title: String(entry[1] || ''), date: entry[2] || '' };
+    }).filter(Boolean);
+}
+
+// /get/ returns { mode: "embed", info: base64url(IV || AES-GCM ciphertext || tag) }.
+function decryptAnikaiPlayerInfo(info) {
+    const buffer = Buffer.from(String(info || ''), 'base64url');
+    if (buffer.length < 28) throw new Error('player info is too short');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', ANIKAI_PLAYER_KEY, buffer.subarray(0, 12));
+    decipher.setAuthTag(buffer.subarray(buffer.length - 16));
+    return Buffer.concat([decipher.update(buffer.subarray(12, buffer.length - 16)), decipher.final()]).toString('utf8');
+}
+
+async function fetchAnikaiPlayerUrl(meta, episode, server, audio) {
+    if (!meta || !meta.seal || !meta.player) return null;
+    const endpoint = `${meta.player}/get/${encodeURIComponent(meta.seal)}.${encodeURIComponent(episode)}.${encodeURIComponent(server)}.${encodeURIComponent(audio)}`;
+    const request = () => axios.get(endpoint, {
+        headers: {
+            'User-Agent': ANIKAI_HEADERS['User-Agent'],
+            'Referer': `${meta.player}/watch`,
+            'Origin': meta.player,
+            'Accept': '*/*'
+        },
+        timeout: 15000,
+        validateStatus: () => true
+    });
+    let response = await request();
+    if (response.status === 429 || response.status === 503) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        response = await request();
+    }
+    const { data, status } = response;
+    if (status !== 200 || !data || data.mode !== 'embed' || !data.info) {
+        logInfo(`fetchAnikaiPlayerUrl() ep=${episode} server=${server} audio=${audio} unavailable (status=${status} mode=${data && data.mode})`);
+        return null;
+    }
+    try {
+        const playerUrl = decryptAnikaiPlayerInfo(data.info);
+        if (!/^https?:\/\//i.test(playerUrl)) throw new Error(`unexpected player URL "${playerUrl.slice(0, 80)}"`);
+        logInfo(`fetchAnikaiPlayerUrl() ep=${episode} server=${server} audio=${audio} -> ${sanitizeMediaUrl(playerUrl)}`);
+        return playerUrl;
+    } catch (error) {
+        logWarn(`fetchAnikaiPlayerUrl() could not decrypt player info: ${error.message}`);
+        return null;
+    }
+}
+
 // Resolve the season name and episode count together from cached TMDB metadata.
 async function getSeasonMetadataFromTmdb(tmdbId, seasonNum) {
     logInfo(`getSeasonMetadataFromTmdb() called | tmdbId=${tmdbId} seasonNum=${seasonNum}`);
@@ -432,6 +561,61 @@ function getStreamFormat(url) {
     return { type: 'hls', format: 'hls', mimeType: 'application/vnd.apple.mpegurl' };
 }
 
+const ANIKAI_CATALOG_TTL_MS = 10 * 60 * 1000;
+let anikaiCatalogCache = { fetchedAt: 0, entries: [] };
+
+function normalizeCatalogTitle(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+async function fetchAnikaiCatalog() {
+    if (anikaiCatalogCache.entries.length && Date.now() - anikaiCatalogCache.fetchedAt < ANIKAI_CATALOG_TTL_MS) {
+        return anikaiCatalogCache.entries;
+    }
+    const url = `${ANIKAI_BASE}/catalog-index.json`;
+    const started = Date.now();
+    const request = () => axios.get(url, { headers: ANIKAI_HEADERS, timeout: 30000, validateStatus: () => true });
+    let response = await request();
+    if (response.status === 429 || response.status === 503) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        response = await request();
+    }
+    const { data, status } = response;
+    if (status !== 200 || !Array.isArray(data)) {
+        logWarn(`fetchAnikaiCatalog() ${url} status=${status} payload=${typeof data}`);
+        if (anikaiCatalogCache.entries.length) {
+            logWarn('fetchAnikaiCatalog() serving stale catalog');
+            return anikaiCatalogCache.entries;
+        }
+        return [];
+    }
+    anikaiCatalogCache = { fetchedAt: Date.now(), entries: data };
+    logInfo(`fetchAnikaiCatalog() loaded ${data.length} entries in ${Date.now() - started}ms`);
+    return data;
+}
+
+async function searchAnikaiCatalog(query) {
+    const needle = normalizeCatalogTitle(query);
+    if (!needle) return [];
+    const entries = await fetchAnikaiCatalog();
+    const results = [];
+    for (const entry of entries) {
+        const titles = [entry.n, entry.j, entry.na].filter(Boolean).map(normalizeCatalogTitle);
+        if (!titles.some((value) => value.includes(needle))) continue;
+        const slug = String(entry.s || '').trim();
+        if (!slug) continue;
+        results.push({
+            href: `${ANIKAI_BASE}/watch/${slug}/`,
+            title: String(entry.n || entry.j || entry.na || slug).trim(),
+            type: String(entry.f || '').toLowerCase(),
+            animeId: String(entry.i || ''),
+            year: entry.y,
+            episodeCount: entry.tt
+        });
+    }
+    return results;
+}
+
 async function getAnimekaiStreams(tmdbId, mediaType = 'tv', seasonNum = null, episodeNum = null) {
     const requestedSeason = Number(seasonNum || 1);
     const requestedEpisode = Number(episodeNum || 1);
@@ -451,43 +635,26 @@ async function getAnimekaiStreams(tmdbId, mediaType = 'tv', seasonNum = null, ep
         }
 
         const searchTitle = tmdbMediaType === 'movie' ? title : buildAnimeSearchQuery(title, requestedSeason);
-        const searchUrl = `${ANIKAI_BASE}/?s=${encodeURIComponent(searchTitle)}`;
-        logInfo(`getAnimekaiStreams() searching title="${searchTitle}"`);
+        logInfo(`getAnimekaiStreams() searching catalog for "${searchTitle}"`);
         const searchStart = Date.now();
-        const { data: searchHtml, status: searchStatus } = await axios.get(searchUrl, { headers: ANIKAI_HEADERS, timeout: 30000 });
-        logInfo(`getAnimekaiStreams() search response status=${searchStatus} bytes=${searchHtml.length} took=${Date.now() - searchStart}ms`);
-
-        let results = parseAnimeKaiSearchResults(searchHtml);
+        let results = await searchAnikaiCatalog(searchTitle);
+        if (!results.length && requestedSeason > 1) {
+            logInfo(`getAnimekaiStreams() no catalog hit for "${searchTitle}"; retrying with "${title}"`);
+            results = await searchAnikaiCatalog(title);
+        }
+        if (!results.length && tmdbMediaType === 'movie') {
+            const baseTitle = title.split(':')[0].trim();
+            if (baseTitle && baseTitle !== title) {
+                logInfo(`getAnimekaiStreams() no catalog hit for "${searchTitle}"; retrying with "${baseTitle}"`);
+                results = await searchAnikaiCatalog(baseTitle);
+            }
+        }
+        logInfo(`getAnimekaiStreams() catalog search returned ${results.length} cards took=${Date.now() - searchStart}ms`);
         const matchFor = (html) => matchAnimeSearchResults(html, title, requestedSeason, seasonDetails?.name, tmdbMediaType);
         const selectFor = (matched) => tmdbMediaType === 'movie'
             ? { results: matched, episode: 1, part: null }
             : selectSeasonPart(matched, requestedEpisode, seasonDetails?.episodes?.length);
         let selection = selectFor(matchFor(results));
-        // AnimeKai's English-title search often omits the main series (it shows only
-        // season/side entries). The original (romaji) title surfaces it, so retry the
-        // search with that while still matching against the English card titles.
-        if (selection.results.length === 0 && tmdbMediaType === 'tv' && requestedSeason === 1) {
-            // AnimeKai's English-title search omits the main series card (it lists only
-            // season/side entries), but the main page slug is the slugified English title.
-            // Try it directly and trust it only when the page <h1> matches the title.
-            try {
-                const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-                if (slug) {
-                    const directUrl = `${ANIKAI_BASE}/anime/${slug}/`;
-                    logInfo(`getAnimekaiStreams() no search match; trying direct slug "${slug}"`);
-                    const directRes = await axios.get(directUrl, { headers: ANIKAI_HEADERS, timeout: 30000, validateStatus: () => true });
-                    const $direct = cheerio.load(directRes.data || '');
-                    const directH1 = $direct('h1').first().text().trim();
-                    if (directRes.status === 200 && directH1 && normalize(directH1).includes(normalize(title))) {
-                        results = [{ href: directUrl, title: directH1, type: 'tv' }];
-                        selection = { results, episode: requestedEpisode, part: null };
-                        logInfo(`getAnimekaiStreams() direct slug matched "${directH1}"`);
-                    }
-                }
-            } catch (directError) {
-                logWarn(`getAnimekaiStreams() direct-slug lookup failed: ${directError.message}`);
-            }
-        }
         const matchingResults = selection.results;
         const sourceEpisode = selection.episode;
         logInfo(`S${requestedSeason}E${requestedEpisode} -> part=${selection.part || 'unsplit'} episode=${sourceEpisode}`);
@@ -498,55 +665,58 @@ async function getAnimekaiStreams(tmdbId, mediaType = 'tv', seasonNum = null, ep
             return [];
         }
 
-        // Fetch every matching SUB/DUB result concurrently, then resolve all its server buttons concurrently.
         const candidateSettlements = await Promise.allSettled(matchingResults.map(async (item) => {
             try {
-                const seriesStart = Date.now();
-                const { data: seriesHtml, status: seriesStatus } = await axios.get(item.href, { headers: ANIKAI_HEADERS, timeout: 30000 });
-                logInfo(`AnimeKai result "${item.title}" page status=${seriesStatus} bytes=${seriesHtml.length} took=${Date.now() - seriesStart}ms`);
+                const watchStart = Date.now();
+                const { data: watchHtml, status: watchStatus } = await axios.get(item.href, { headers: ANIKAI_HEADERS, timeout: 20000, validateStatus: () => true });
+                logInfo(`AnimeKai watch page "${item.title}" status=${watchStatus} bytes=${watchHtml ? watchHtml.length : 0} took=${Date.now() - watchStart}ms`);
+                if (watchStatus !== 200) return [];
 
-                let episodeUrl = item.href;
-                if (tmdbMediaType === 'tv') {
-                    episodeUrl = findEpisodeUrl(seriesHtml, sourceEpisode, item.href);
-                    if (!episodeUrl) {
-                        logWarn(`No episode ${sourceEpisode} link found for "${item.title}"`);
-                        return [];
-                    }
+                const meta = parseAnikaiWatchPage(watchHtml);
+                if (!meta || !meta.seal || !meta.animeId) {
+                    logWarn(`AnimeKai watch page for "${item.title}" is missing player metadata`);
+                    return [];
+                }
+                const episodes = await fetchAnikaiEpisodes(meta.animeId);
+                logInfo(`AnimeKai "${item.title}" animeId=${meta.animeId} episodes=${episodes.length} audios=[${meta.audios.join(',')}] servers=[${meta.servers.join(',')}]`);
+                if (!episodes.some((entry) => entry.number === Number(sourceEpisode))) {
+                    logWarn(`AnimeKai "${item.title}" has no episode ${sourceEpisode} in its catalog`);
+                    return [];
                 }
 
-                const episodeStart = Date.now();
-                const { data: episodeHtml, status: episodeStatus } = await axios.get(episodeUrl, { headers: ANIKAI_HEADERS, timeout: 30000 });
-                logInfo(`AnimeKai episode page for "${item.title}" status=${episodeStatus} bytes=${episodeHtml.length} took=${Date.now() - episodeStart}ms`);
-
-                const servers = extractAnimeKaiServerOptions(episodeHtml);
-                logInfo(`AnimeKai result "${item.title}" has ${servers.length} decoded server button(s)`);
-                const serverSettlements = await Promise.allSettled(servers.map(async (server) => {
-                    const resolved = await resolveDirectM3u8(server.url);
-                    if (!resolved) return null;
-                    const origin = new URL(resolved.referer).origin;
-                    const language = server.language ? ` - ${server.language}` : '';
-                    const format = getStreamFormat(resolved.url);
-                    const stream = {
-                        name: `AnimeKai - ${item.title} - ${server.name}${language}`,
-                        title: `${item.title} - ${server.name}${language}`,
-                        url: resolved.url,
-                        quality: 'Auto',
-                        ...format,
-                        provider: 'animekai',
-                        headers: { Referer: `${origin}/`, Origin: origin },
-                        subtitles: resolved.subtitles || []
-                    };
-                    if (resolved.intro != null) stream.intro = resolved.intro;
-                    if (resolved.outro != null) stream.outro = resolved.outro;
-                    return applyAnimeStreamHeaders(stream);
-                }));
-
-                return serverSettlements.flatMap((settlement) => {
-                    if (settlement.status === 'rejected') {
-                        logWarn(`Server resolution failed for "${item.title}": ${settlement.reason.message}`);
+                const tasks = [];
+                for (const audio of meta.audios) {
+                    for (const server of meta.servers) {
+                        tasks.push((async () => {
+                            const playerUrl = await fetchAnikaiPlayerUrl(meta, sourceEpisode, server, audio);
+                            if (!playerUrl) return null;
+                            const resolved = await resolveDirectM3u8(playerUrl);
+                            if (!resolved) return null;
+                            const origin = new URL(resolved.referer || playerUrl).origin;
+                            const label = `${item.title} - Server ${server} - ${audio.toUpperCase()}`;
+                            const stream = {
+                                name: `AnimeKai - ${label}`,
+                                title: label,
+                                url: resolved.url,
+                                quality: 'Auto',
+                                ...getStreamFormat(resolved.url),
+                                provider: 'animekai',
+                                headers: { Referer: `${origin}/`, Origin: origin },
+                                subtitles: resolved.subtitles || []
+                            };
+                            if (resolved.intro != null) stream.intro = resolved.intro;
+                            if (resolved.outro != null) stream.outro = resolved.outro;
+                            return applyAnimeStreamHeaders(stream);
+                        })());
+                    }
+                }
+                const settled = await Promise.allSettled(tasks);
+                return settled.flatMap((entry) => {
+                    if (entry.status === 'rejected') {
+                        logWarn(`Server resolution failed for "${item.title}": ${entry.reason.message}`);
                         return [];
                     }
-                    return settlement.value ? [settlement.value] : [];
+                    return entry.value ? [entry.value] : [];
                 });
             } catch (error) {
                 logError(`Failed processing AnimeKai result "${item.title}": ${error.message}`);
@@ -554,12 +724,17 @@ async function getAnimekaiStreams(tmdbId, mediaType = 'tv', seasonNum = null, ep
             }
         }));
 
+        const seenUrls = new Set();
         const streams = candidateSettlements.flatMap((settlement) => {
             if (settlement.status === 'rejected') {
                 logWarn(`AnimeKai result task failed: ${settlement.reason.message}`);
                 return [];
             }
             return settlement.value;
+        }).filter((stream) => {
+            if (!stream || !stream.url || seenUrls.has(stream.url)) return false;
+            seenUrls.add(stream.url);
+            return true;
         });
         logInfo(`getAnimekaiStreams() END | matchingResults=${matchingResults.length} streams=${streams.length}`);
         return streams;
@@ -569,4 +744,4 @@ async function getAnimekaiStreams(tmdbId, mediaType = 'tv', seasonNum = null, ep
         return [];
     }
 }
-module.exports = { getAnimekaiStreams, parseAnimeKaiSearchResults, resolveDirectM3u8, decryptMegaPlaySources, normalizeMegaPlayTracks, buildAnimeSearchQuery, matchAnimeSearchResults, findEpisodeUrl, extractAnimeKaiServerOptions };
+module.exports = { getAnimekaiStreams, parseAnimeKaiSearchResults, resolveDirectM3u8, decryptMegaPlaySources, normalizeMegaPlayTracks, buildAnimeSearchQuery, matchAnimeSearchResults, findEpisodeUrl, extractAnimeKaiServerOptions, parseAnikaiWatchPage, fetchAnikaiEpisodes, decryptAnikaiPlayerInfo, fetchAnikaiPlayerUrl, fetchAnikaiCatalog, searchAnikaiCatalog };
