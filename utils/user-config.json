@@ -81,7 +81,7 @@
   "enableArrowtvProvider": true,
   "enableStreamflixProvider": false,
   "enableZxcstreamsProvider": false,
-  "enableAnilightProvider": false,
+  "enableAnilightProvider": true,
   "animeProviderCheckTmdbId": "129",
   "enableVidboxProvider": true,
   "enableSuperstreamProvider": true,

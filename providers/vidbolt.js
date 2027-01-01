@@ -126,21 +126,46 @@ function parseSources(payload) {
 }
 
 async function locateSources(queryString, token, referer) {
-    const primary = parseSources(await fetchResolverPayload(queryString, token, referer));
-    diagnostics.log('resolver.primary', { queryString, candidates: primary.candidates.length, server: primary.serverName });
-    if (primary.candidates.length) return primary;
-
-    const fallbacks = await Promise.all(
+    const results = await Promise.all([
+        (async () => {
+            const parsed = parseSources(await fetchResolverPayload(queryString, token, referer));
+            const serverName = parsed.serverName || 'default';
+            diagnostics.log('resolver.primary', { queryString, candidates: parsed.candidates.length, server: serverName });
+            return { requestedServer: 'default', candidates: parsed.candidates, serverName };
+        })(),
         SERVERS.map(async (server) => {
             const parsed = parseSources(await fetchResolverPayload(`${queryString}&prefer=${server}`, token, referer));
             diagnostics.log('resolver.fallback', { server, candidates: parsed.candidates.length, serverName: parsed.serverName });
-            return { candidates: parsed.candidates, serverName: parsed.serverName || server };
+            return { requestedServer: server, candidates: parsed.candidates, serverName: parsed.serverName || server };
         })
-    );
+    ].flat());
 
-    const winner = fallbacks.find((result) => result.candidates.length) || { candidates: [], serverName: "" };
-    diagnostics.log('resolver.selected', { serverName: winner.serverName, candidates: winner.candidates.length });
-    return winner;
+    const candidatesByUrl = new Map();
+    for (const result of results) {
+        for (const candidate of result.candidates) {
+            const existing = candidatesByUrl.get(candidate.url);
+            if (existing) {
+                if (!existing.requestedServers.includes(result.requestedServer)) {
+                    existing.requestedServers.push(result.requestedServer);
+                }
+                continue;
+            }
+            candidatesByUrl.set(candidate.url, {
+                ...candidate,
+                serverName: result.serverName,
+                requestedServers: [result.requestedServer],
+            });
+        }
+    }
+
+    const candidates = [...candidatesByUrl.values()];
+    const serverResults = results.map(({ requestedServer, serverName, candidates: serverCandidates }) => ({
+        requestedServer,
+        serverName,
+        candidates: serverCandidates.length,
+    }));
+    diagnostics.log('resolver.aggregate', { serverResults, uniqueCandidates: candidates.length });
+    return { candidates, serverResults };
 }
 
 function formatServer(serverName) {
@@ -177,24 +202,26 @@ async function getStreamsImpl(tmdbId, mediaType, season, episode) {
     const referer = `${BASE_URL}${pagePath}`;
 
     const token = await fetchEmbedToken(pagePath);
-    const { candidates, serverName } = await locateSources(queryString, token, referer);
-    const serverLabel = formatServer(serverName);
+    const { candidates, serverResults } = await locateSources(queryString, token, referer);
 
-    const streams = candidates.slice(0, 8).map(({ url, quality }) => {
+    const streams = candidates.map(({ url, quality, serverName, requestedServers }) => {
+        const serverLabel = formatServer(serverName);
         const label = `VidBolt${serverLabel} \u2022 ${quality}`;
         return {
             name: label,
             title: label,
             url,
             quality,
+            server: serverName,
+            requestedServers,
             headers: P_HEADERS,
         };
     });
 
     diagnostics.log('streams.resolved', {
         count: streams.length,
-        server: serverName,
-        streams: streams.map((s) => ({ name: s.name, quality: s.quality, url: s.url }))
+        serverResults,
+        streams: streams.map((s) => ({ name: s.name, quality: s.quality, server: s.server, requestedServers: s.requestedServers, url: s.url }))
     });
 
     return streams;
