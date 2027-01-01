@@ -378,6 +378,7 @@ The system automatically:
 | `GET /api/streams/anime/:tmdbId` | Aggregate anime movies when season and episode are omitted; anime series when either is supplied |
 | `GET /api/streams/:provider/anime/:tmdbId` | Anime provider streams; omit season and episode for movies, or supply them for series |
 | `GET /api/config` | `{ merged, override, overridePath }` |
+| `GET /api/fastload/results` | Latest saved Fastload benchmark (`rows`, `count`, `fastloadResults`) |
 | `POST /api/config` | Apply override patch (persisted to `utils/user-config.json`) |
 | `POST /api/restart` | Graceful shutdown and supervisor restart (Passenger marker + exit) |
 | `POST /api/stream-token` | Set the stream token (admin session required) |

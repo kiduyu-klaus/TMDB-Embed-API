@@ -318,6 +318,29 @@ router.get('/api/config', (req,res) => {
   const overrideOut = isAdmin ? override : redactTokenHashes({ ...override });
   res.json({ success:true, merged: mergedOut, override: overrideOut, overridePath: OVERRIDE_PATH });
 });
+// Saved Fastload benchmark results (latest completed check).
+// Public like GET /api/config: the payload contains provider rankings, not
+// credentials. Consumers can use the top-level fields or fastloadResults.
+router.get('/api/fastload/results', (req,res) => {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  const saved = config.fastloadResults;
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+    return res.json({ success:true, hasResults:false, completedAt:null, category:null,
+      checkCount:0, count:0, rows:[], fastloadResults:null });
+  }
+  const rows = Array.isArray(saved.rows) ? saved.rows : [];
+  res.json({
+    success:true,
+    hasResults:true,
+    completedAt: saved.completedAt || null,
+    category: saved.category || null,
+    checkCount: Number(saved.checkCount) || 0,
+    count: rows.length,
+    rows,
+    fastloadResults: saved
+  });
+});
+
 router.post('/api/config', (req,res) => {
   const patch = req.body || {};
   if (Object.prototype.hasOwnProperty.call(patch, 'proxyAutoDownloadMinutes')) {
@@ -428,7 +451,8 @@ router.get('/api/status', (req,res) => {
     'GET /api/streams/anime/:tmdbId',
     'GET /api/streams/:provider/:type/:tmdbId',
     'POST /api/config',
-    'GET /api/config'
+    'GET /api/config',
+    'GET /api/fastload/results'
   ];
   // Determine cookie requirement heuristically (currently Showbox / PStream)
   const cookieRequiredProviders = new Set(['showbox']);
@@ -917,6 +941,7 @@ const server = app.listen(PORT, HOST, () => {
   console.log(`  GET  ${MOUNT_PATH}/api/health`);
   console.log(`  GET  ${MOUNT_PATH}/api/metrics`);
   console.log(`  GET  ${MOUNT_PATH}/api/providers`);
+  console.log(`  GET  ${MOUNT_PATH}/api/fastload/results`);
   console.log(`  GET  ${MOUNT_PATH}/api/streams/:type/:id`);
   console.log(`  POST ${MOUNT_PATH}/api/streams/:type/:id`);
   if (!config.febboxCookies || config.febboxCookies.length === 0) {

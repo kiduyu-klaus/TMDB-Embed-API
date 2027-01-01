@@ -1951,17 +1951,18 @@ function renderEndpoints(endpoints){
 		table.append(thead, tbody);
 		host.appendChild(table);
 	}
-	async function loadFastloadSaved(){
-		if(!document.getElementById('fastloadSavedTable')) return;
-		try {
-			const data = await fetchConfig();
-			const saved = (data && data.merged && data.merged.fastloadResults) || (data && data.override && data.override.fastloadResults) || null;
-			renderFastloadSaved(saved);
-		} catch {
-			renderFastloadSaved(null);
-		}
-	}
-	async function saveFastloadResults(groups, categories, selection, checkCount){
+       async function loadFastloadSaved(){
+               if(!document.getElementById('fastloadSavedTable')) return;
+               try {
+                       const response = await fetch(U('/api/fastload/results'), { cache:'no-store' });
+                       const data = await response.json().catch(()=>null);
+                       if(!response.ok || !data || data.success !== true) throw new Error('Failed to load saved Fastload results');
+                       renderFastloadSaved(data.fastloadResults || null);
+               } catch {
+                       renderFastloadSaved(null);
+               }
+       }
+       async function saveFastloadResults(groups, categories, selection, checkCount){
 		const rows = [];
 		categories.forEach(category=>{
 			const results = (groups[category] || []).filter(result => result.streamCount > 0).slice().sort((a,b)=>{
