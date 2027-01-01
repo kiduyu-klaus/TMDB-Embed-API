@@ -13,7 +13,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { listProviders, getProvider, getCookieStats, providerServesCategory, reloadProviderMap, getProviderMap } = require('./providers/registry');
 const { CATEGORY_TOKENS, DEFAULT_PROVIDER_MAP, normalizeProviderMap } = require('./utils/providerMap');
-const { createProxyRoutes, processStreamsForProxy } = require('./proxy/proxyServer');
+const { createProxyRoutes, createFlixcloudRoutes, processFlixcloudStreams, processStreamsForProxy } = require('./proxy/proxyServer');
 const { resolveImdbId } = require('./utils/tmdb');
 const { applyFilters } = require('./utils/streamFilters');
 const { requireStreamToken, hashStreamToken, isValidStreamTokenFormat, normalizeTokenHash } = require('./utils/streamToken');
@@ -62,6 +62,7 @@ if (config.enableProxy) {
 } else {
   console.log('[startup] enableProxy flag disabled: proxy routes not mounted');
 }
+createFlixcloudRoutes(router, MOUNT_PATH);
 if (MOUNT_PATH) console.log(`[startup] MOUNT_PATH active: serving under ${MOUNT_PATH}`);
 
 // --- Simple In-Memory Rate Limiting for /auth/login ---
@@ -827,8 +828,9 @@ router.get('/api/streams/:type/:tmdbId', requireStreamToken, async (req,res) => 
     let streams = results.flat();
     streams = applyFilters(streams, 'aggregate', config.minQualities, config.excludeCodecs);
     metrics.streamsReturned += streams.length;
+    const serverUrl = `${req.protocol}://${req.get('host')}${MOUNT_PATH}`;
+    streams = processFlixcloudStreams(streams, serverUrl);
     if (config.enableProxy) {
-      const serverUrl = `${req.protocol}://${req.get('host')}${MOUNT_PATH}`;
       streams = processStreamsForProxy(streams, serverUrl);
     }
     res.json({ success:true, tmdbId, imdbId, count: streams.length, providerTimings, streams });
@@ -861,8 +863,9 @@ router.get('/api/streams/:provider/:type/:tmdbId', requireStreamToken, async (re
     const providerTimings = { [prov.name]: Date.now()-t0 };
     streams = applyFilters(streams, prov.name, config.minQualities, config.excludeCodecs);
     metrics.streamsReturned += streams.length;
+    const serverUrl = `${req.protocol}://${req.get('host')}${MOUNT_PATH}`;
+    streams = processFlixcloudStreams(streams, serverUrl);
     if (config.enableProxy) {
-      const serverUrl = `${req.protocol}://${req.get('host')}${MOUNT_PATH}`;
       streams = processStreamsForProxy(streams, serverUrl);
     }
     res.json({ success:true, provider: prov.name, tmdbId, imdbId, count: streams.length, providerTimings, streams });

@@ -2,6 +2,8 @@ const axios = require('axios').create({ timeout: 30000 });
 
 const json5 = require('json5');
 
+const crypto = require('node:crypto');
+
 const stringSimilarity = require('string-similarity');
 
 const { getTmdbApiKey } = require('../utils/tmdbKey');
@@ -362,6 +364,165 @@ async function findFlixcloudEmbedUrls(tmdbId, title, year, type, seasonNum, epis
 
 
 
+function flixcloudSha256(value) {
+    return crypto.createHash('sha256').update(value).digest('hex');
+}
+
+function flixcloudBase64(value) {
+    return typeof value === 'string' && value ? Buffer.from(value, 'base64') : Buffer.alloc(0);
+}
+
+
+function decodeFlixcloudPlaylist(text, keyBase64) {
+    const raw = String(text || '').trim();
+    if (raw.startsWith('#EXTM3U')) return raw;
+    const key = flixcloudBase64(keyBase64);
+    if (key.length !== 32) throw new Error('playlist key missing');
+    const data = flixcloudBase64(raw);
+    if (!data.length) throw new Error('empty playlist');
+    const decoded = Buffer.alloc(data.length);
+    for (let i = 0; i < data.length; i++) decoded[i] = data[i] ^ key[i % key.length];
+    const result = decoded.toString('utf8');
+    if (!result.startsWith('#EXTM3U')) throw new Error('playlist decrypt failed');
+    return result;
+}
+
+function deriveFlixcloudFields(seed) {
+    let first = seed;
+    for (let i = 0; i < 3; i++) first = flixcloudSha256(first + i);
+    let second = first;
+    for (let i = 0; i < 3; i++) second = flixcloudSha256(second + i);
+    return {
+        keyField: `kf_${first.substring(8, 16)}`,
+        ivField: `ivf_${first.substring(16, 24)}`,
+        containerName: `cd_${first.substring(24, 32)}`,
+        arrayName: `ad_${first.substring(32, 40)}`,
+        objectName: `od_${first.substring(40, 48)}`,
+        tokenField: `${first.substring(48, 64)}_${first.substring(56, 64)}`,
+        keyFrag2Field: `${second.substring(0, 16)}_${second.substring(16, 24)}`
+    };
+}
+
+async function runFlixcloudWasm(wasmBase64, fragment, keyFragment, tokenBytes, seedInt) {
+    const wasmBytes = flixcloudBase64(wasmBase64);
+    if (!wasmBytes.length) throw new Error('w_payload missing');
+    const { instance } = await WebAssembly.instantiate(wasmBytes, {});
+    const exports = instance.exports;
+    if (!exports.memory || typeof exports._s !== 'function' || typeof exports._r !== 'function') {
+        throw new Error('Flixcloud WASM exports missing');
+    }
+    const memory = exports.memory;
+    const len = fragment.length;
+    const fragmentPtr = 1000;
+    const keyPtr = fragmentPtr + len;
+    const tokenPtr = keyPtr + len;
+    const outPtr = tokenPtr + len;
+    let heap = new Uint8Array(memory.buffer);
+    if (heap.length < outPtr + len) {
+        memory.grow(Math.ceil((outPtr + len - heap.length) / 65536));
+        heap = new Uint8Array(memory.buffer);
+    }
+    heap.set(fragment, fragmentPtr);
+    heap.set(keyFragment, keyPtr);
+    heap.set(tokenBytes, tokenPtr);
+    exports._s(seedInt);
+    exports._r(fragmentPtr, keyPtr, tokenPtr, outPtr, len);
+    const keyMaterial = Buffer.from(heap.subarray(outPtr, outPtr + len));
+    let playlistKey = null;
+    if (typeof exports._c === 'function') {
+        const playlistKeyPtr = exports._c();
+        const keyBytes = Buffer.from(new Uint8Array(memory.buffer).subarray(playlistKeyPtr, playlistKeyPtr + 32));
+        if (keyBytes.length === 32) playlistKey = keyBytes.toString('base64');
+    }
+    if (!playlistKey) throw new Error('playlist key missing');
+    return { keyMaterial, playlistKey };
+}
+
+async function decryptFlixcloudLocally(embeddedData) {
+    const seed = String(embeddedData?.obfuscation_seed || '');
+    if (!seed) throw new Error('obfuscation_seed missing');
+    const fields = deriveFlixcloudFields(seed);
+    const container = embeddedData.obfuscated_crypto_data?.[fields.containerName];
+    const array = container?.[fields.arrayName];
+    const object = array?.[0]?.[fields.objectName];
+    if (!object) throw new Error('obfuscated crypto fields missing');
+    const fragment = flixcloudBase64(object[fields.keyField]);
+    const iv = flixcloudBase64(object[fields.ivField]);
+    const keyFragment = flixcloudBase64(embeddedData[fields.keyFrag2Field]);
+    const token = String(embeddedData[fields.tokenField] || '');
+    if (!fragment.length || !iv.length || !keyFragment.length || !token) {
+        throw new Error('local key material missing');
+    }
+
+    const tokenResponse = await tracedGet(`${FLIXCLOUD_BASE}/api/m3u8/${encodeURIComponent(token)}`, {
+        headers: FLIXCLOUD_HEADERS,
+        timeout: 30000
+    });
+    const tokenData = tokenResponse.data;
+    const videoBytes = flixcloudBase64(tokenData?.[flixcloudSha256(`${token}vid`).slice(0, 10)]);
+    const tokenBytes = flixcloudBase64(tokenData?.[flixcloudSha256(`${token}key`).slice(0, 10)]);
+    if (!videoBytes.length || !tokenBytes.length) throw new Error('token API fields missing');
+
+    const wasm = await runFlixcloudWasm(
+        embeddedData.w_payload,
+        fragment,
+        keyFragment,
+        tokenBytes,
+        parseInt(seed.slice(0, 8), 16)
+    );
+    const derived = crypto.pbkdf2Sync(wasm.keyMaterial, Buffer.from(seed), 1000, 32, 'sha256');
+    for (let i = 0; i < 32; i++) derived[i] ^= seed.charCodeAt(i % seed.length) & 0xff;
+    const aesKey = crypto.createHash('sha256').update(derived).digest();
+    const decipher = crypto.createDecipheriv('aes-256-cbc', aesKey, iv);
+    const streamUrl = Buffer.concat([decipher.update(videoBytes), decipher.final()])
+        .toString('utf8')
+        .replace(/\0+$/, '')
+        .trim();
+    if (!/^https?:\/\//i.test(streamUrl)) throw new Error('decrypted stream URL invalid');
+    return { streamUrl, wPayload: String(embeddedData.w_payload || ''), playlistKey: wasm.playlistKey };
+}
+
+function flixcloudManifestUrl(streamUrl, wPayload) {
+    return `${ENC_DEC_API}/parse-flixcloud?${new URLSearchParams({
+        url: streamUrl,
+        w_payload: String(wPayload || '')
+    })}`;
+}
+
+function flixcloudKeyUrl(streamUrl) {
+    try {
+        return new URL('key.bin', streamUrl).href;
+    } catch (_) {
+        return null;
+    }
+}
+
+async function tracedGetWithRetry(url, options = {}, attempts = 2) {
+    let lastError;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+        try {
+            return await tracedGet(url, options);
+        } catch (error) {
+            lastError = error;
+            if (attempt < attempts) await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+        }
+    }
+    throw lastError;
+}
+
+async function postEncDecWithRetry(path, payload, attempts = 3, timeout = 45000) {
+    let lastError;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+        try {
+            return await tracedPost(path, payload, { timeout });
+        } catch (error) {
+            lastError = error;
+            if (attempt < attempts) await new Promise(resolve => setTimeout(resolve, attempt * 1500));
+        }
+    }
+    throw lastError;
+}
+
 async function resolveFlixcloudUrl(embedUrl) {
 
     const pageResponse = await tracedGet(embedUrl, {
@@ -378,8 +539,6 @@ async function resolveFlixcloudUrl(embedUrl) {
 
     if (!match) return null;
 
-
-
     let embeddedData;
 
     try {
@@ -395,32 +554,40 @@ async function resolveFlixcloudUrl(embedUrl) {
     }
 
     const subtitles = normalizeSubtitles(embeddedData.subtitles);
-
     delete embeddedData.subtitles;
 
-
+    // The embed page carries everything needed to derive the stream URL. Do it
+    // locally first: enc-dec.app's token/stream endpoints are slow and rate
+    // limited, which previously made every embed fail with 502/timeouts.
+    try {
+        const local = await decryptFlixcloudLocally(embeddedData);
+        return {
+            manifestUrl: local.streamUrl,
+            keyUrl: flixcloudKeyUrl(local.streamUrl),
+            playlistKey: local.playlistKey,
+            subtitles,
+            headers: FLIXCLOUD_HEADERS
+        };
+    } catch (localError) {
+        console.warn(`[Flixcloud] Local decrypt failed: ${localError.message}`);
+    }
 
     const tokenPath = `${ENC_DEC_API}/dec-flixcloud?type=token`;
 
-    const tokenResponse = await tracedPost(tokenPath, { data: embeddedData }, { timeout: 30000 });
+    const tokenResponse = await postEncDecWithRetry(tokenPath, { data: embeddedData }, 3, 30000);
 
     const tokenData = validateEncDec(tokenResponse.data, tokenPath);
 
     if (!tokenData?.token || !tokenData.context) return null;
 
-
-
-    const encryptedResponse = await tracedGet(`${FLIXCLOUD_BASE}/api/m3u8/${encodeURIComponent(tokenData.token)}`, {
-
+    const encryptedResponse = await tracedGetWithRetry(`${FLIXCLOUD_BASE}/api/m3u8/${encodeURIComponent(tokenData.token)}`, {
         headers: FLIXCLOUD_HEADERS,
-
         timeout: 30000
-
     });
 
     const streamPath = `${ENC_DEC_API}/dec-flixcloud?type=stream`;
 
-    const streamResponse = await tracedPost(streamPath, {
+    const streamResponse = await postEncDecWithRetry(streamPath, {
 
         data: {
 
@@ -430,105 +597,84 @@ async function resolveFlixcloudUrl(embedUrl) {
 
         }
 
-    }, { timeout: 30000 });
+    }, 3, 60000);
 
     const streamData = validateEncDec(streamResponse.data, streamPath);
-
     if (!streamData?.stream || !streamData.context?.w_payload) return null;
 
-
-
-    const manifestUrl = `${ENC_DEC_API}/parse-flixcloud?${new URLSearchParams({
-        url: streamData.stream,
-        w_payload: streamData.context.w_payload
-    })}`;
-    // parse-flixcloud leaves URI="key.bin" relative to enc-dec.app.
-    // Carry the original CDN key URL for the Android HLS resolver.
-    let keyUrl = null;
-    try {
-        keyUrl = new URL('key.bin', streamData.stream).href;
-    } catch (_) {
-        // The caller's manifest probe will reject an unusable stream.
-    }
-    return { manifestUrl, keyUrl, subtitles, headers: FLIXCLOUD_HEADERS };
-
+    return {
+        manifestUrl: flixcloudManifestUrl(streamData.stream, streamData.context.w_payload),
+        keyUrl: flixcloudKeyUrl(streamData.stream),
+        subtitles,
+        headers: FLIXCLOUD_HEADERS
+    };
 }
 
+async function mapWithConcurrency(items, limit, mapper) {
+    const results = new Array(items.length);
+    let nextIndex = 0;
+    const worker = async () => {
+        while (nextIndex < items.length) {
+            const index = nextIndex++;
+            results[index] = await mapper(items[index], index);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+    return results;
+}
 
+async function inspectFlixcloudManifest(streamUrl, headers, playlistKey) {
+    try {
+        const masterResponse = await tracedGetWithRetry(streamUrl, {
+            headers,
+            timeout: 30000,
+            responseType: 'text'
+        }, 2);
+        const masterText = decodeFlixcloudPlaylist(masterResponse.data, playlistKey);
+        const childLine = masterText.split(/\r?\n/).find(line => line && !line.startsWith('#'));
+        if (!childLine) return { playable: false, keyUrl: null };
+        const childUrl = new URL(childLine.trim(), streamUrl).href;
+        const childResponse = await tracedGetWithRetry(childUrl, {
+            headers,
+            timeout: 30000,
+            responseType: 'text'
+        }, 2);
+        const childText = decodeFlixcloudPlaylist(childResponse.data, playlistKey);
+        if (!childText.startsWith('#EXTM3U')) return { playable: false, keyUrl: null };
+        const keyLine = childText.split(/\r?\n/).find(line => line.startsWith('#EXT-X-KEY:'));
+        const keyUri = keyLine?.match(/URI="([^"]+)"/)?.[1];
+        let keyUrl = null;
+        if (keyUri) {
+            try { keyUrl = new URL(keyUri, childUrl).href; } catch (_) { /* ignore malformed key URI */ }
+        }
+        return { playable: true, keyUrl };
+    } catch (_) {
+        return { playable: false, keyUrl: null };
+    }
+}
 
 async function isPlayableManifest(manifestUrl, headers) {
-
     try {
-
-        const masterResponse = await tracedGet(manifestUrl, {
-
+        const masterResponse = await tracedGetWithRetry(manifestUrl, {
             headers,
-
             timeout: 30000,
-
             responseType: 'text'
-
-        });
-
+        }, 2);
         const masterText = String(masterResponse.data || '');
-
         if (!masterText.startsWith('#EXTM3U')) return false;
-
         const childLine = masterText.split(/\r?\n/).find(line => /^https?:\/\//i.test(line.trim()));
-
         if (!childLine) return false;
-
-
-
         const childUrl = new URL(childLine.trim(), manifestUrl).href;
-
-        const mediaResponse = await tracedGet(childUrl, {
-
+        const mediaResponse = await tracedGetWithRetry(childUrl, {
             headers,
-
             timeout: 30000,
-
             responseType: 'text'
-
-        });
-
-        const mediaText = String(mediaResponse.data || '');
-
-        if (!mediaText.startsWith('#EXTM3U')) return false;
-
-        const segmentLine = mediaText.split(/\r?\n/).find(line => line && !line.startsWith('#'));
-
-        if (!segmentLine) return false;
-
-
-
-        const segmentUrl = new URL(segmentLine.trim(), childUrl).href;
-
-        const segmentResponse = await tracedGet(segmentUrl, {
-
-            headers: { ...headers, Range: 'bytes=0-1023' },
-
-            timeout: 30000,
-
-            responseType: 'arraybuffer',
-
-            maxContentLength: 128 * 1024,
-
-            validateStatus: status => status === 200 || status === 206
-
-        });
-
-        return segmentResponse.data?.byteLength > 0;
-
+        }, 2);
+        return String(mediaResponse.data || '').startsWith('#EXTM3U');
     } catch (_) {
-
         return false;
-
     }
-
 }
-
-
 
 async function getFlixcloudStreams(tmdbId, mediaType = 'movie', seasonNum = null, episodeNum = null) {
     const args = [tmdbId, mediaType, seasonNum, episodeNum];
@@ -581,21 +727,28 @@ async function getFlixcloudStreamsImpl(tmdbId, mediaType = 'movie', seasonNum = 
 
 
 
-        const resolvedResults = await Promise.all(embeds.map(async embed => {
+        const resolvedResults = await mapWithConcurrency(embeds, 2, async embed => {
 
             try {
 
                 const resolved = await resolveFlixcloudUrl(embed.url);
-
-                if (!resolved || !(await isPlayableManifest(resolved.manifestUrl, resolved.headers))) {
-
+                let playable = false;
+                let keyUrl = resolved?.keyUrl || null;
+                if (resolved) {
+                    if (resolved.playlistKey) {
+                        const manifest = await inspectFlixcloudManifest(resolved.manifestUrl, resolved.headers, resolved.playlistKey);
+                        playable = manifest.playable;
+                        keyUrl = manifest.keyUrl || keyUrl;
+                    } else {
+                        playable = await isPlayableManifest(resolved.manifestUrl, resolved.headers);
+                    }
+                }
+                if (!resolved || !playable) {
                     console.warn(`[Flixcloud] ${embed.serverName} returned an unplayable manifest`);
-
                     return null;
-
                 }
 
-                return { ...embed, ...resolved };
+                return { ...embed, ...resolved, keyUrl };
 
             } catch (error) {
 
@@ -605,7 +758,7 @@ async function getFlixcloudStreamsImpl(tmdbId, mediaType = 'movie', seasonNum = 
 
             }
 
-        }));
+        });
 
         const uniqueStreams = new Map();
 
@@ -632,6 +785,7 @@ async function getFlixcloudStreamsImpl(tmdbId, mediaType = 'movie', seasonNum = 
                 mimeType: 'application/vnd.apple.mpegurl',
                 headers: stream.headers,
                 hlsKeyUrl: stream.keyUrl || null,
+                hlsPlaylistKey: stream.playlistKey || null,
                 subtitles: stream.subtitles
 
             });

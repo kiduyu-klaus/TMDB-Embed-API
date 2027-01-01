@@ -430,6 +430,7 @@ function processStreamsForProxy(streams, serverUrl) {
     if (!Array.isArray(streams)) return streams;
     return streams.map(s => {
         if (!s || !s.url || typeof s.url !== 'string') return s;
+        if (s.provider === 'flixcloud') return s;
         const original = extractOriginalUrl(s.url);
         const headers = s.headers || {};
         const hParam = Object.keys(headers).length ? `&headers=${encodeURIComponent(JSON.stringify(headers))}` : '';
@@ -450,4 +451,158 @@ function processStreamsForProxy(streams, serverUrl) {
     });
 }
 
-module.exports = { createProxyRoutes, processStreamsForProxy };
+
+function isFlixcloudManifestHost(value) {
+    try {
+        const url = new URL(value);
+        if (url.protocol !== 'https:') return false;
+        const host = url.hostname.toLowerCase();
+        return host === 'flixcloud.cc' || host.endsWith('.flixcloud.cc');
+    } catch {
+        return false;
+    }
+}
+
+function isFlixcloudSegmentHost(value) {
+    if (isFlixcloudManifestHost(value)) return true;
+    try {
+        const url = new URL(value);
+        if (url.protocol !== 'https:') return false;
+        const host = url.hostname.toLowerCase();
+        return host === 'lostdreamland.cc' || host.endsWith('.lostdreamland.cc') ||
+            host === 'fernbucket.cc' || host.endsWith('.fernbucket.cc');
+    } catch {
+        return false;
+    }
+}
+
+function decodeFlixcloudPlaylist(text, keyBase64) {
+    const raw = String(text || '').trim();
+    if (raw.startsWith('#EXTM3U')) return raw;
+    const key = Buffer.from(String(keyBase64 || ''), 'base64');
+    if (key.length !== 32) throw new Error('Invalid Flixcloud playlist key');
+    const data = Buffer.from(raw, 'base64');
+    if (!data.length) throw new Error('Empty Flixcloud playlist');
+    const decoded = Buffer.alloc(data.length);
+    for (let i = 0; i < data.length; i++) decoded[i] = data[i] ^ key[i % key.length];
+    const result = decoded.toString('utf8');
+    if (!result.startsWith('#EXTM3U')) throw new Error('Flixcloud playlist decryption failed');
+    return result;
+}
+
+function flixcloudProxyUrl(base, route, target, key, headers) {
+    const params = new URLSearchParams({ url: target });
+    if (route === 'flixcloud-m3u8' && key) params.set('key', key);
+    if (headers && Object.keys(headers).length) params.set('headers', JSON.stringify(headers));
+    return `${base}/${route}?${params}`;
+}
+
+function rewriteFlixcloudPlaylist(content, targetUrl, baseProxyUrl, key, headers) {
+    return content.split('\n').map(line => {
+        if (line.startsWith('#EXT-X-MEDIA:') || line.startsWith('#EXT-X-I-FRAME-STREAM-INF:')) {
+            const match = line.match(/URI="([^"]+)"/);
+            if (!match) return line;
+            const uri = new URL(match[1], targetUrl).href;
+            return line.replace(match[1], flixcloudProxyUrl(baseProxyUrl, 'flixcloud-m3u8', uri, key, headers));
+        }
+        if (line.startsWith('#EXT-X-KEY:') || line.startsWith('#EXT-X-SESSION-KEY:')) {
+            const match = line.match(/URI="([^"]+)"/);
+            if (!match) return line;
+            const uri = new URL(match[1], targetUrl).href;
+            return line.replace(match[1], flixcloudProxyUrl(baseProxyUrl, 'flixcloud-ts', uri, null, headers));
+        }
+        if (line.startsWith('#EXT-X-MAP:')) {
+            const match = line.match(/URI="([^"]+)"/);
+            if (!match) return line;
+            return line.replace(match[1], new URL(match[1], targetUrl).href);
+        }
+        if (line.startsWith('#') || !line.trim()) return line;
+        const uri = new URL(line.trim(), targetUrl).href;
+        // Segments live on a datacenter-blocked CDN, so leave them for the
+        // player to fetch directly; only playlists and the AES key are proxied.
+        return /\.m3u8(?:\?|$)/i.test(uri)
+            ? flixcloudProxyUrl(baseProxyUrl, 'flixcloud-m3u8', uri, key, headers)
+            : uri;
+    }).join('\n');
+}
+
+function createFlixcloudRoutes(app, mountPath = '') {
+    app.get('/flixcloud-m3u8', cors(), async (req, res) => {
+        const targetUrl = req.query.url;
+        const key = String(req.query.key || '');
+        if (!targetUrl || !isFlixcloudManifestHost(targetUrl)) {
+            return res.status(400).json({ error: 'Invalid Flixcloud manifest URL' });
+        }
+        if (Buffer.from(key, 'base64').length !== 32) {
+            return res.status(400).json({ error: 'Invalid Flixcloud playlist key' });
+        }
+        let headers = {};
+        try { headers = JSON.parse(req.query.headers || '{}'); } catch { /* ignore */ }
+        try {
+            const upstream = await fetch(targetUrl, { headers: { 'User-Agent': DEFAULT_UA, ...headers } });
+            if (!upstream.ok) {
+                return res.status(upstream.status).json({ error: `Flixcloud manifest fetch failed: ${upstream.status}` });
+            }
+            const playlist = decodeFlixcloudPlaylist(await upstream.text(), key);
+            const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+            const baseProxyUrl = `${protocol}://${req.get('host')}${mountPath}`;
+            res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.send(rewriteFlixcloudPlaylist(playlist, targetUrl, baseProxyUrl, key, headers));
+        } catch (error) {
+            res.status(502).json({ error: error.message });
+        }
+    });
+
+    app.get('/flixcloud-ts', cors(), async (req, res) => {
+        const targetUrl = req.query.url;
+        if (!targetUrl || !isFlixcloudSegmentHost(targetUrl)) {
+            return res.status(400).json({ error: 'Invalid Flixcloud segment URL' });
+        }
+        let headers = {};
+        try { headers = JSON.parse(req.query.headers || '{}'); } catch { /* ignore */ }
+        const range = req.headers.range;
+        try {
+            const upstream = await fetch(targetUrl, {
+                headers: { 'User-Agent': DEFAULT_UA, ...headers, ...(range ? { Range: range } : {}) }
+            });
+            if (!upstream.ok && upstream.status !== 206) {
+                const body = await upstream.text().catch(() => '');
+                return res.status(upstream.status).json({ error: `Flixcloud segment fetch failed: ${upstream.status}`, upstream: body.slice(0, 200) });
+            }
+            res.status(upstream.status);
+            const contentType = upstream.headers.get('content-type');
+            const contentLength = upstream.headers.get('content-length');
+            const contentRange = upstream.headers.get('content-range');
+            const acceptRanges = upstream.headers.get('accept-ranges');
+            if (contentType) res.setHeader('Content-Type', contentType);
+            if (contentLength) res.setHeader('Content-Length', contentLength);
+            if (contentRange) res.setHeader('Content-Range', contentRange);
+            if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            if (upstream.body) upstream.body.pipe(res);
+            else res.end();
+        } catch (error) {
+            res.status(502).json({ error: error.message });
+        }
+    });
+}
+
+function processFlixcloudStreams(streams, serverUrl) {
+    if (!Array.isArray(streams)) return streams;
+    return streams.map(stream => {
+        if (!stream || stream.provider !== 'flixcloud' || !stream.hlsPlaylistKey || !isFlixcloudManifestHost(stream.url)) {
+            return stream;
+        }
+        const { hlsPlaylistKey, ...rest } = stream;
+        const params = new URLSearchParams({ url: stream.url, key: hlsPlaylistKey });
+        if (stream.headers && Object.keys(stream.headers).length) {
+            params.set('headers', JSON.stringify(stream.headers));
+        }
+        return { ...rest, url: `${serverUrl}/flixcloud-m3u8?${params}` };
+    });
+}
+
+module.exports = { createProxyRoutes, createFlixcloudRoutes, processFlixcloudStreams, processStreamsForProxy };
