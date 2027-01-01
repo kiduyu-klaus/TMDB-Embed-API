@@ -600,7 +600,16 @@
   gap:6px;
   margin:0 0 14px;
 }
+.config-page .provider-test-controls {
+  display:flex;
+  align-items:flex-end;
+  gap:12px;
+  flex-wrap:wrap;
+}
 .config-page .provider-test-tmdb label {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
   font-size:.78rem;
   font-weight:600;
   letter-spacing:.4px;
@@ -608,6 +617,13 @@
   color:var(--text-dim);
 }
 .config-page .provider-test-tmdb .form-control { max-width:220px; }
+.config-page .provider-test-type .form-select {
+  width:auto;
+  min-width:170px;
+  min-height:44px;
+  font-size:.82rem;
+}
+.config-page .provider-test-type[hidden] { display:none; }
 .config-page .provider-test-tmdb .hint {
   margin:0;
   font-size:.72rem;

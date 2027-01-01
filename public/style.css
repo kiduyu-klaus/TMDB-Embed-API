@@ -438,6 +438,10 @@ input.invalid, textarea.invalid { border-color: var(--danger)!important; animati
 .fastload-progress__label { display:block; margin-bottom:5px; color:var(--text-dim); font-size:.68rem; }
 .fastload-progress__track { display:block; width:110px; height:7px; overflow:hidden; border-radius:999px; background:var(--bg-accent); }
 .fastload-progress__fill { display:block; height:100%; border-radius:inherit; background:var(--primary); transition:width .2s ease; }
+.fastload-saved { margin-top:28px; }
+.fastload-sort { appearance:none; display:inline-flex; align-items:center; gap:4px; padding:0; border:0; background:transparent; color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; }
+.fastload-sort:hover { color:var(--text); }
+.fastload-sort__indicator { font-size:.75em; opacity:.7; }
 @media (max-width:560px) {
   .fastload-controls { align-items:stretch; }
   .fastload-controls label,.fastload-controls .form-select,.fastload-controls .btn { width:100%; min-width:0; }

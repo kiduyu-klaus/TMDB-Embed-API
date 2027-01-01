@@ -824,8 +824,15 @@
           </button>
           <span id="fastloadStatus" class="fastload-status" role="status" aria-live="polite">Choose a map and start the benchmark.</span>
         </div>
-        <p class="fastload-note">Each run randomly selects the chosen number of distinct IDs from each category’s five-title list and uses the same selected IDs for every provider in that category. Progress is shown per provider; providers returning no streams are omitted from the completed rankings.</p>
+        <p class="fastload-note">Each run randomly selects the chosen number of distinct IDs from each category’s five-title list and uses the same selected IDs for every provider in that category. Progress is shown per provider; providers returning no streams are omitted from the completed rankings and saved results.</p>
         <div id="fastloadResults" class="fastload-results" aria-live="polite"></div>
+        <section id="fastloadSaved" class="fastload-category fastload-saved">
+          <header class="fastload-category__header">
+            <h2>Saved results</h2>
+            <span id="fastloadSavedMeta">No saved Fastload results yet.</span>
+          </header>
+          <div id="fastloadSavedTable" class="fastload-table-wrap"></div>
+        </section>
       </section>
       <section id="panel-logs" class="panel">
         <h1><i class="bi bi-journal-text panel-title-icon" aria-hidden="true"></i><span>Console Logs</span></h1>
@@ -884,19 +891,26 @@
     </div>
   </div>
   <!-- Provider Test Modal.
-       The test buttons are rendered by public/index.js from the Provider Map:
+       The test action is rendered by public/index.js from the Provider Map:
        Movies -> movie test, Tv -> series test, movies_tv -> both,
        Anime -> anime test as a movie and as a series.
-       The TMDB ID input defaults per category and can be overridden. -->
+       The TMDB ID input defaults per category and can be overridden. When the
+       provider serves both movies and TV, a Type dropdown selects the endpoint. -->
   <div id="providerTestModal" class="modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="providerTestTitle">
     <div class="modal-backdrop"></div>
     <div class="modal-window">
       <h3 id="providerTestTitle">Test Provider</h3>
       <p class="modal-text">The request will open in a new tab using the configured stream token.</p>
       <div class="provider-test-tmdb">
-        <label for="providerTestTmdbId">TMDB ID</label>
-        <input class="form-control" type="text" inputmode="numeric" id="providerTestTmdbId" placeholder="550" autocomplete="off" aria-describedby="providerTestTmdbHint" />
-        <p class="hint" id="providerTestTmdbHint">Used by every test button; defaults follow the provider category map.</p>
+        <div class="provider-test-controls">
+          <label for="providerTestTmdbId">TMDB ID
+            <input class="form-control" type="text" inputmode="numeric" id="providerTestTmdbId" placeholder="550" autocomplete="off" aria-describedby="providerTestTmdbHint" />
+          </label>
+          <label class="provider-test-type" for="providerTestMediaType" hidden>Type
+            <select class="form-select" id="providerTestMediaType"></select>
+          </label>
+        </div>
+        <p class="hint" id="providerTestTmdbHint">Used by the test action; defaults follow the provider category map.</p>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-outline-primary" id="cancelProviderTestBtn">Cancel</button>

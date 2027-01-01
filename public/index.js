@@ -745,18 +745,19 @@ const REDACTED_TOKEN = '(set — admin session required)';
 		return /^[0-9a-f]{64}$/.test(value) ? value : null;
 	}
 	let providerTestName = '';
-	let providerTestTests = [];
 	let providerTestCaps = null;
 	let providerTestDefaultId = '550';
 	let providerTestIdTouched = false;
+	let providerTestType = '';
 	const PROVIDER_TEST_DEFAULTS = { movie:'550', series:'1622', 'anime-movie':'372058', 'anime-tv':'1429' };
+	const PROVIDER_TEST_TYPE_LABELS = { movie:'Movie', series:'TV show', 'anime-movie':'Anime movie', 'anime-tv':'Anime TV show' };
 	function closeProviderTestDialog(){
 		const modal = document.getElementById('providerTestModal');
 		if(modal){ modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); }
 		providerTestName = '';
-		providerTestTests = [];
 		providerTestCaps = null;
 		providerTestIdTouched = false;
+		providerTestType = '';
 	}
 	// The category vocabulary changed with the Provider Map. The legacy map
 	// used 'MoviesTv'/'Anime'; the new map uses 'Movies'/'Tv'/'movies_tv'/'Anime'.
@@ -783,44 +784,54 @@ const REDACTED_TOKEN = '(set — admin session required)';
 	//   movies_tv -> movie test and series test
 	//   Anime     -> anime test, as an anime movie and as an anime series
 	// A provider with several categories gets one button per applicable test.
-	function providerTestPlan(caps, tmdbId, useDefaults){
-		const fallbackId = String(tmdbId || '').trim() || '—';
-		const idFor = (type) => useDefaults ? (PROVIDER_TEST_DEFAULTS[type] || fallbackId) : fallbackId;
-		const tests = [];
-		if(caps.movie) tests.push({ id:'movie', type:'movie', label:`Movie · TMDB ${idFor('movie')}` });
-		if(caps.tv) tests.push({ id:'series', type:'series', label:`TV · TMDB ${idFor('series')} S01E04` });
-		if(caps.anime) tests.push({ id:'anime-movie', type:'anime-movie', label:`Anime movie · TMDB ${idFor('anime-movie')}` });
-		if(caps.anime) tests.push({ id:'anime-tv', type:'anime-tv', label:`Anime TV · TMDB ${idFor('anime-tv')} S01E04` });
-		return tests;
+	function providerTestOptions(caps){
+		const options = [];
+		if(caps.movie) options.push('movie');
+		if(caps.tv) options.push('series');
+		if(caps.anime) options.push('anime-movie','anime-tv');
+		return options;
 	}
-	function providerTestPath(test, providerName, tmdbId){
+	function providerTestDefaultIdFor(type){
+		return PROVIDER_TEST_DEFAULTS[type] || PROVIDER_TEST_DEFAULTS.movie;
+	}
+	function providerTestPath(testType, providerName, tmdbId){
 		const enc = encodeURIComponent(providerName);
 		const id = encodeURIComponent(String(tmdbId || '').trim());
-		switch(test.type){
+		switch(testType){
 			case 'movie': return `/api/streams/${enc}/movie/${id}`;
-			case 'series': return `/api/streams/${enc}/series/${id}?season=1&episode=4`;
+			case 'series': return `/api/streams/${enc}/series/${id}?season=1&episode=1`;
 			case 'anime-movie': return `/api/streams/${enc}/anime/${id}`;
-			case 'anime-tv': return `/api/streams/${enc}/anime/${id}?season=1&episode=4`;
+			case 'anime-tv': return `/api/streams/${enc}/anime/${id}?season=1&episode=1`;
 			default: return null;
 		}
 	}
-	// The TMDB ID defaults follow the provider's category map: Movies use a
-	// movie ID, Tv a series ID, and Anime the anime movie ID (the TV button is
-	// still available and the hint lists both anime defaults).
 	function pickProviderTestDefaultId(caps){
-		if(caps.movie) return PROVIDER_TEST_DEFAULTS.movie;
-		if(caps.tv) return PROVIDER_TEST_DEFAULTS.series;
-		if(caps.anime) return PROVIDER_TEST_DEFAULTS['anime-movie'];
-		return PROVIDER_TEST_DEFAULTS.movie;
+		const options = providerTestOptions(caps);
+		return options.length ? providerTestDefaultIdFor(options[0]) : PROVIDER_TEST_DEFAULTS.movie;
 	}
 	function providerTestIdHint(caps){
-		const parts = [];
-		if(caps.movie) parts.push(`movie ${PROVIDER_TEST_DEFAULTS.movie}`);
-		if(caps.tv) parts.push(`TV ${PROVIDER_TEST_DEFAULTS.series}`);
-		if(caps.anime) parts.push(`anime movie ${PROVIDER_TEST_DEFAULTS['anime-movie']} / anime TV ${PROVIDER_TEST_DEFAULTS['anime-tv']}`);
+		const options = providerTestOptions(caps);
+		const parts = options.map(type=>`${PROVIDER_TEST_TYPE_LABELS[type]} ${providerTestDefaultIdFor(type)}`);
+		const tvNote = options.some(type=>type === 'series' || type === 'anime-tv') ? 'TV tests use season 1, episode 1. ' : '';
 		return parts.length
-			? `Each button uses its category default unless you type an ID. Defaults: ${parts.join(', ')}.`
-			: 'Each button uses its category default unless you type an ID.';
+			? `${tvNote}Defaults: ${parts.join(', ')}. Type an ID to override.`
+			: 'Enter a TMDB ID.';
+	}
+	function populateProviderTestTypes(caps){
+		const select = document.getElementById('providerTestMediaType');
+		const options = providerTestOptions(caps);
+		if(!select) return options[0] || '';
+		select.innerHTML = '';
+		options.forEach(type=>{
+			const option = document.createElement('option');
+			option.value = type;
+			option.textContent = PROVIDER_TEST_TYPE_LABELS[type] || type;
+			select.appendChild(option);
+		});
+		const label = select.closest('.provider-test-type');
+		if(label) label.hidden = options.length <= 1;
+		select.value = options[0] || '';
+		return select.value;
 	}
 	// The test buttons are rendered from the plan, so the modal only ever
 	// offers the tests the provider actually supports. They live in the
@@ -831,26 +842,25 @@ const REDACTED_TOKEN = '(set — admin session required)';
 		if(!modal) return null;
 		return modal.querySelector('.modal-actions');
 	}
-	function renderProviderTestButtons(tests){
+	function renderProviderTestButtons(){
 		const box = providerTestActions();
 		if(!box) return;
-		// Drop the buttons from the previous provider.
+		// Drop the button from the previous provider.
 		Array.prototype.forEach.call(box.querySelectorAll('[data-test]'), b => b.remove());
-		// The fixed buttons from an older config.html are replaced by the planned ones.
+		// The fixed buttons from an older config.html are replaced by the planned one.
 		['testProviderMovieBtn','testProviderTvBtn'].forEach(id=>{
 			const b = document.getElementById(id);
 			if(b){ b.style.display = 'none'; b.removeAttribute('data-test'); }
 		});
+		if(!providerTestType) return;
 		const cancel = document.getElementById('cancelProviderTestBtn');
-		tests.forEach(t=>{
-			const btn = document.createElement('button');
-			btn.type = 'button';
-			btn.className = 'btn btn-outline-primary provider-test-action';
-			btn.setAttribute('data-test', t.id);
-			btn.textContent = t.label;
-			if(cancel && cancel.parentNode === box) box.insertBefore(btn, cancel);
-			else box.appendChild(btn);
-		});
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'btn btn-outline-primary provider-test-action';
+		btn.setAttribute('data-test', providerTestType);
+		btn.textContent = `Test ${PROVIDER_TEST_TYPE_LABELS[providerTestType] || providerTestType}`;
+		if(cancel && cancel.parentNode === box) box.insertBefore(btn, cancel);
+		else box.appendChild(btn);
 	}
 	function openProviderTestDialog(providerName, serves){
 		const modal = document.getElementById('providerTestModal');
@@ -863,7 +873,8 @@ const REDACTED_TOKEN = '(set — admin session required)';
 		// modal with nothing to click.
 		const effective = caps.unknown ? { movie:true, tv:true, anime:false } : caps;
 		providerTestCaps = effective;
-		providerTestDefaultId = pickProviderTestDefaultId(effective);
+		providerTestType = populateProviderTestTypes(effective);
+		providerTestDefaultId = providerTestDefaultIdFor(providerTestType) || pickProviderTestDefaultId(effective);
 		providerTestIdTouched = false;
 		providerTestName = providerName;
 		const idInput = document.getElementById('providerTestTmdbId');
@@ -873,8 +884,6 @@ const REDACTED_TOKEN = '(set — admin session required)';
 		}
 		const hint = document.getElementById('providerTestTmdbHint');
 		if(hint) hint.textContent = providerTestIdHint(effective);
-		const tests = providerTestPlan(effective, providerTestDefaultId, true);
-		providerTestTests = tests;
 		if(title) title.textContent = `Test ${providerName}`;
 		if(text){
 			const categories = (Array.isArray(serves) ? serves : [serves]).filter(Boolean);
@@ -882,7 +891,7 @@ const REDACTED_TOKEN = '(set — admin session required)';
 				? `Mapped to ${categories.join(' + ')}. The request opens in a new tab using the configured stream token.`
 				: 'The request opens in a new tab using the configured stream token.';
 		}
-		renderProviderTestButtons(tests);
+		renderProviderTestButtons();
 		modal.classList.add('show');
 		modal.setAttribute('aria-hidden','false');
 	}
@@ -894,9 +903,17 @@ const REDACTED_TOKEN = '(set — admin session required)';
 		providerTestIdTouched = true;
 		const hint = document.getElementById('providerTestTmdbHint');
 		if(hint && providerTestCaps) hint.textContent = providerTestIdHint(providerTestCaps);
-		const tests = providerTestPlan(providerTestCaps || { movie:true, tv:true, anime:false }, e.target.value, false);
-		providerTestTests = tests;
-		renderProviderTestButtons(tests);
+		renderProviderTestButtons();
+	});
+	document.addEventListener('change',(e)=>{
+		if(e.target.id !== 'providerTestMediaType' || !providerTestName) return;
+		providerTestType = e.target.value;
+		if(!providerTestIdTouched){
+			providerTestDefaultId = providerTestDefaultIdFor(providerTestType);
+			const input = document.getElementById('providerTestTmdbId');
+			if(input) input.value = providerTestDefaultId;
+		}
+		renderProviderTestButtons();
 	});
 	// If the browser blocks the popup (common on mobile), the user still needs
 	// a way to reach the test. Show a tappable link to the exact same URL.
@@ -925,12 +942,12 @@ const REDACTED_TOKEN = '(set — admin session required)';
 	}
 	function openProviderTestUrl(testId){
 		if(!providerTestName) return;
-		const test = providerTestTests.find(t => t.id === testId);
-		if(!test) return;
+		const type = testId || providerTestType;
+		if(!type) return;
 		const idInput = document.getElementById('providerTestTmdbId');
 		const useDefault = !providerTestIdTouched;
 		const tmdbId = useDefault
-			? (PROVIDER_TEST_DEFAULTS[test.type] || providerTestDefaultId)
+			? providerTestDefaultIdFor(type)
 			: (idInput ? idInput.value.trim() : providerTestDefaultId);
 		if(useDefault && idInput) idInput.value = tmdbId;
 		if(!/^\d+$/.test(tmdbId)){
@@ -942,7 +959,7 @@ const REDACTED_TOKEN = '(set — admin session required)';
 			if(hint) hint.textContent = 'Enter a numeric TMDB ID before running the test.';
 			return;
 		}
-		const path = providerTestPath(test, providerTestName, tmdbId);
+		const path = providerTestPath(type, providerTestName, tmdbId);
 		if(!path) return;
 		const url = new URL(U(path), window.location.origin);
 		const token = currentStreamTokenHash();
@@ -1811,7 +1828,14 @@ function renderEndpoints(endpoints){
 			status.textContent = `Checking ${tasks.length} providers (up to 4 at once)…`;
 			await Promise.all(Array.from({length:Math.min(4,tasks.length)},worker));
 			renderFastloadGroups(groups,totals,true);
-			status.textContent = `Fastload check complete. ${tasks.length} providers sorted by average response time.`;
+			try {
+				const saved = await saveFastloadResults(groups, categories, selector.value, count);
+				renderFastloadSaved(saved);
+				status.textContent = `Fastload check complete. ${tasks.length} providers checked; saved ${saved.rows.length} with streams.`;
+			} catch(error){
+				status.textContent = `Fastload check complete, but saving results failed: ${error.message}`;
+				status.classList.add('is-error');
+			}
 		}catch(error){
 			status.textContent = error.message || 'Fastload check failed.';
 			status.classList.add('is-error');
@@ -1820,6 +1844,149 @@ function renderEndpoints(endpoints){
 		}
 	}
 
+	let fastloadSavedSort = { key:'rank', direction:'asc' };
+	function fastloadSavedCategoryLabel(category){
+		if(category === 'all') return 'All maps';
+		return (FASTLOAD_SAMPLES[category] && FASTLOAD_SAMPLES[category].label) || category || '—';
+	}
+	function fastloadSavedSortValue(row, key){
+		switch(key){
+			case 'rank': return Number(row.rank) || 0;
+			case 'provider': return String(row.provider || '').toLowerCase();
+			case 'category': return String(row.category || '').toLowerCase();
+			case 'average': return Number.isFinite(row.average) ? row.average : Infinity;
+			case 'successfulChecks': return Number(row.successfulChecks) || 0;
+			case 'streams': return Number(row.streams) || 0;
+			case 'sampleTimes': {
+				const times = (row.sampleTimes || []).filter(value => typeof value === 'number' && Number.isFinite(value));
+				return times.length ? times.reduce((sum,value)=>sum+value,0)/times.length : Infinity;
+			}
+			default: return 0;
+		}
+	}
+	function renderFastloadSaved(saved){
+		const meta = document.getElementById('fastloadSavedMeta');
+		const host = document.getElementById('fastloadSavedTable');
+		if(!host) return;
+		const rows = saved && Array.isArray(saved.rows) ? saved.rows.filter(row => Number(row.streams) > 0) : [];
+		if(meta){
+			if(!saved) meta.textContent = 'No saved Fastload results yet.';
+			else {
+				const when = saved.completedAt ? new Date(saved.completedAt).toLocaleString() : 'unknown time';
+				meta.textContent = `${when} · ${fastloadSavedCategoryLabel(saved.category)} · ${saved.checkCount || '?'} checks · ${rows.length} providers with streams`;
+			}
+		}
+		host.replaceChildren();
+		if(!rows.length){
+			const empty = document.createElement('div');
+			empty.className = 'fastload-empty';
+			empty.textContent = saved
+				? 'The last check saved no providers with streams.'
+				: 'Run a check to save provider rankings.';
+			host.appendChild(empty);
+			return;
+		}
+		const columns = [
+			{ key:'rank', label:'Rank' },
+			{ key:'provider', label:'Provider' },
+			{ key:'category', label:'Category' },
+			{ key:'average', label:'Average' },
+			{ key:'successfulChecks', label:'Successful checks' },
+			{ key:'streams', label:'Streams' },
+			{ key:'sampleTimes', label:'Sample times (ms)' }
+		];
+		rows.sort((a,b)=>{
+			const av = fastloadSavedSortValue(a, fastloadSavedSort.key);
+			const bv = fastloadSavedSortValue(b, fastloadSavedSort.key);
+			let cmp = typeof av === 'string' ? av.localeCompare(bv) : (av - bv);
+			if(cmp === 0) cmp = String(a.provider || '').localeCompare(String(b.provider || ''));
+			return fastloadSavedSort.direction === 'asc' ? cmp : -cmp;
+		});
+		const table = document.createElement('table');
+		table.className = 'fastload-table';
+		const thead = document.createElement('thead');
+		const headerRow = document.createElement('tr');
+		columns.forEach(column=>{
+			const th = document.createElement('th');
+			th.scope = 'col';
+			th.setAttribute('aria-sort', column.key === fastloadSavedSort.key ? (fastloadSavedSort.direction === 'asc' ? 'ascending' : 'descending') : 'none');
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'fastload-sort';
+			btn.dataset.sort = column.key;
+			btn.textContent = column.label;
+			if(column.key === fastloadSavedSort.key){
+				const arrow = document.createElement('span');
+				arrow.className = 'fastload-sort__indicator';
+				arrow.textContent = fastloadSavedSort.direction === 'asc' ? '▲' : '▼';
+				btn.appendChild(arrow);
+			}
+			btn.addEventListener('click',()=>{
+				if(fastloadSavedSort.key === column.key){
+					fastloadSavedSort.direction = fastloadSavedSort.direction === 'asc' ? 'desc' : 'asc';
+				} else {
+					fastloadSavedSort.key = column.key;
+					fastloadSavedSort.direction = 'asc';
+				}
+				renderFastloadSaved(saved);
+			});
+			th.appendChild(btn);
+			headerRow.appendChild(th);
+		});
+		thead.appendChild(headerRow);
+		const tbody = document.createElement('tbody');
+		rows.forEach(row=>{
+			const tr = document.createElement('tr');
+			const rank = document.createElement('td'); rank.textContent = String(row.rank);
+			const provider = document.createElement('td'); provider.textContent = row.provider || '—';
+			const category = document.createElement('td'); category.textContent = fastloadSavedCategoryLabel(row.category);
+			const average = document.createElement('td'); average.className = 'fastload-time'; average.textContent = Number.isFinite(row.average) ? `${Math.round(row.average)} ms` : '—';
+			const times = Array.isArray(row.sampleTimes) ? row.sampleTimes : [];
+			const checks = document.createElement('td'); checks.textContent = `${row.successfulChecks || 0}/${times.length}`;
+			const streams = document.createElement('td'); streams.textContent = String(row.streams || 0);
+			const samples = document.createElement('td'); samples.textContent = times.map(value => typeof value === 'number' ? String(value) : '×').join(' · ');
+			tr.append(rank, provider, category, average, checks, streams, samples);
+			tbody.appendChild(tr);
+		});
+		table.append(thead, tbody);
+		host.appendChild(table);
+	}
+	async function loadFastloadSaved(){
+		if(!document.getElementById('fastloadSavedTable')) return;
+		try {
+			const data = await fetchConfig();
+			const saved = (data && data.merged && data.merged.fastloadResults) || (data && data.override && data.override.fastloadResults) || null;
+			renderFastloadSaved(saved);
+		} catch {
+			renderFastloadSaved(null);
+		}
+	}
+	async function saveFastloadResults(groups, categories, selection, checkCount){
+		const rows = [];
+		categories.forEach(category=>{
+			const results = (groups[category] || []).filter(result => result.streamCount > 0).slice().sort((a,b)=>{
+				const avgA = a.successCount ? a.elapsedTotal / a.successCount : Infinity;
+				const avgB = b.successCount ? b.elapsedTotal / b.successCount : Infinity;
+				return avgA - avgB || a.name.localeCompare(b.name);
+			});
+			results.forEach((result,index)=>{
+				rows.push({
+					rank: index + 1,
+					provider: result.name,
+					category,
+					average: result.successCount ? Math.round(result.elapsedTotal / result.successCount) : null,
+					successfulChecks: result.successCount,
+					streams: result.streamCount,
+					sampleTimes: result.samples.map(sample => sample && sample.ok ? sample.elapsedMs : null)
+				});
+			});
+		});
+		const payload = { completedAt: new Date().toISOString(), category: selection, checkCount, rows };
+		const response = await fetch(U('/api/config'), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ fastloadResults: payload }) });
+		const data = await response.json().catch(()=>null);
+		if(!response.ok || !data || data.success !== true) throw new Error(data && data.error || `HTTP ${response.status}`);
+		return payload;
+	}
 	function bindFastload(){
 		document.getElementById('runFastloadBtn')?.addEventListener('click',runFastload);
 		document.getElementById('fastloadCheckCount')?.addEventListener('change',onFastloadSelectionChange);
@@ -1833,7 +2000,7 @@ if(window.matchMedia('(max-width: 880px)').matches) toggleSidebar(false);
 if(id==='panel-status') loadServerStatus();
 if(id==='panel-endpoints') loadEndpoints();
 if(id==='panel-provider-map' && window.__providerMap) window.__providerMap.load();
-if(id==='panel-fastload') loadFastloadPreview();
+if(id==='panel-fastload'){ loadFastloadPreview(); loadFastloadSaved(); }
 if(id==='panel-logs') startConsoleLogPolling();
 else stopConsoleLogPolling();
 }
