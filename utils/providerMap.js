@@ -42,7 +42,7 @@ const DEFAULT_PROVIDER_MAP = {
     "anikage": ["Anime"],
     "anicine": ["Anime"],
     "anikoto": ["Anime"],
-    "anime-dekho": ["Anime"],
+    "anilight": ["Anime"],
     "animekai": ["Anime"],
     "animekhor": ["Anime"],
     "animeonsen": ["Anime"],

@@ -81,7 +81,7 @@
   "enableArrowtvProvider": true,
   "enableStreamflixProvider": false,
   "enableZxcstreamsProvider": false,
-  "enableAnime-dekhoProvider": false,
+  "enableAnilightProvider": false,
   "animeProviderCheckTmdbId": "129",
   "enableVidboxProvider": true,
   "enableSuperstreamProvider": true,
@@ -170,7 +170,7 @@
     "anikoto": [
       "Anime"
     ],
-    "anime-dekho": [
+    "anilight": [
       "Anime"
     ],
     "animekai": [

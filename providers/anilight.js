@@ -1,4 +1,4 @@
-const diagnostics = require("../utils/providerTrace").createProviderTrace("AnimeDekho");
+const diagnostics = require("../utils/providerTrace").createProviderTrace("AniLight");
 const fetch = diagnostics.fetch;
 
 // Vitrix (anilight.live) scrape logic, wrapped in the provider diagnostics/logging layer.

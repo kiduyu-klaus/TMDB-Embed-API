@@ -93,7 +93,7 @@ const providerFunctionMap = {
   'animesalt.js': 'getStreams',
   'moviebox.js': 'getStreams',
   'desiflix.js': 'getStreams',
-  'anime-dekho.js': 'getStreams',
+  'anilight.js': 'getStreams',
   'animekhor.js': 'getStreams',
   'kickassanime.js': 'getStreams',
   'flixcloud.js': 'getFlixcloudStreams',
