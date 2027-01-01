@@ -185,14 +185,22 @@
         <div class="field provider-field">
           <div class="provider-field-heading">
             <span class="provider-field-title">Providers</span>
-            <p class="hint">Enable providers and mark defaults. If no defaults are selected, all enabled providers are used.</p>
+            <p class="hint">Filter by category, then enable providers and mark defaults. If no defaults are selected, all enabled providers are used.</p>
           </div>
           <div class="provider-matrix-toolbar">
-            <label class="provider-filter-toggle" for="hideDisabledProviders">
-              <input id="hideDisabledProviders" type="checkbox" />
-              <span class="provider-filter-toggle__track" aria-hidden="true"></span>
-              <span class="provider-filter-toggle__label">Hide disabled providers</span>
-            </label>
+            <div class="provider-matrix-filters">
+              <label class="provider-category-filter" for="providerCategoryFilter">
+                <span>Category</span>
+                <select class="form-select" id="providerCategoryFilter">
+                  <option value="">All categories</option>
+                </select>
+              </label>
+              <label class="provider-filter-toggle" for="hideDisabledProviders">
+                <input id="hideDisabledProviders" type="checkbox" />
+                <span class="provider-filter-toggle__track" aria-hidden="true"></span>
+                <span class="provider-filter-toggle__label">Hide disabled providers</span>
+              </label>
+            </div>
             <span id="providerMatrixFilterStatus" class="provider-matrix-count" role="status" aria-live="polite"></span>
           </div>
           <div id="providerMatrix" class="provider-matrix row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3" aria-live="polite"></div>

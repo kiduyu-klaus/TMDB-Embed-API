@@ -2429,29 +2429,100 @@ document.addEventListener('change', (e)=>{
 		validate();
 	}
 });
+const PROVIDER_CATEGORY_LABELS={movies:'Movies',tv:'Tv',movies_tv:'Movies & TV',anime:'Anime'};
+function providerItemServes(item){
+	try {
+		const parsed=JSON.parse(decodeURIComponent(item.dataset.serves||'[]'));
+		return Array.isArray(parsed)?parsed:[parsed];
+	} catch { return []; }
+}
+function providerServesCategory(serves, category){
+	const tokens=(Array.isArray(serves)?serves:[serves]).map(v=>{
+		const token=String(v||'').trim().toLowerCase();
+		return token==='moviestv'?'movies_tv':token;
+	});
+	const rawCat=String(category||'').trim().toLowerCase();
+	const cat=rawCat==='moviestv'?'movies_tv':rawCat;
+	const both=tokens.includes('movies_tv');
+	if(cat==='movies') return tokens.includes('movies') || both;
+	if(cat==='tv') return tokens.includes('tv') || both;
+	if(cat==='movies_tv') return both || (tokens.includes('movies') && tokens.includes('tv'));
+	return tokens.includes(cat);
+}
+function populateProviderCategoryFilter(items){
+	const select=document.getElementById('providerCategoryFilter');
+	if(!select) return;
+	const current=select.value;
+	const order=['movies','tv','movies_tv','anime'];
+	const found=new Set();
+	items.forEach(item=>{
+		providerItemServes(item).forEach(v=>{
+			const raw=String(v||'').trim().toLowerCase();
+			const token=raw==='moviestv'?'movies_tv':raw;
+			if(token) found.add(token);
+		});
+	});
+	order.forEach(token=>found.add(token));
+	select.innerHTML='';
+	const all=document.createElement('option');
+	all.value='';
+	all.textContent='All categories';
+	select.appendChild(all);
+	Array.from(found).sort((a,b)=>{
+		const ai=order.indexOf(a), bi=order.indexOf(b);
+		return (ai===-1?order.length:ai)-(bi===-1?order.length:bi) || a.localeCompare(b);
+	}).forEach(token=>{
+		const option=document.createElement('option');
+		option.value=token;
+		option.textContent=PROVIDER_CATEGORY_LABELS[token]||token;
+		select.appendChild(option);
+	});
+	select.value=found.has(current)?current:'';
+}
 function applyProviderMatrixFilter(){
 	const container=document.getElementById('providerMatrix');
 	const filter=document.getElementById('hideDisabledProviders');
+	const categoryFilter=document.getElementById('providerCategoryFilter');
 	const status=document.getElementById('providerMatrixFilterStatus');
 	const empty=document.getElementById('providerMatrixEmpty');
 	if(!container) return;
 	const hideDisabled=!!(filter && filter.checked);
+	const category=categoryFilter?categoryFilter.value:'';
 	const items=Array.from(container.querySelectorAll('.pm-item'));
 	let visible=0;
 	let enabled=0;
+	let matched=0;
 	items.forEach(item=>{
 		const isEnabled=item.dataset.enabled==='true';
 		const column=item.closest('.col');
+		const matches=!category || providerServesCategory(providerItemServes(item), category);
 		if(isEnabled) enabled++;
-		if(column) column.hidden=hideDisabled && !isEnabled;
-		if(!hideDisabled || isEnabled) visible++;
+		if(matches) matched++;
+		if(column) column.hidden=(hideDisabled && !isEnabled) || !matches;
+		if(matches && (!hideDisabled || isEnabled)) visible++;
 	});
 	if(status){
-		status.textContent=hideDisabled
-			? `Showing ${visible} of ${items.length} enabled providers`
-			: `${items.length} providers · ${enabled} enabled`;
+		if(category){
+			const label=categoryFilter.selectedOptions && categoryFilter.selectedOptions[0]
+				? categoryFilter.selectedOptions[0].textContent
+				: (PROVIDER_CATEGORY_LABELS[category] || category);
+			status.textContent=hideDisabled
+				? `Showing ${visible} enabled in ${label}`
+				: `Showing ${visible} of ${matched} in ${label}`;
+		} else {
+			status.textContent=hideDisabled
+				? `Showing ${visible} of ${items.length} enabled providers`
+				: `${items.length} providers · ${enabled} enabled`;
+		}
 	}
-	if(empty) empty.hidden=!(hideDisabled && visible===0);
+	if(empty){
+		empty.hidden=visible!==0;
+		if(visible===0){
+			empty.textContent=category
+				? (hideDisabled ? 'No enabled providers match this category.' : 'No providers match this category.')
+				: (hideDisabled ? 'No enabled providers to show.' : 'No providers to show.');
+		}
+	}
 }
 
 async function renderProviderMatrix(merged){
@@ -2493,10 +2564,16 @@ async function renderProviderMatrix(merged){
 				+`<button type=\"button\" class=\"pm-test btn btn-outline-primary\" title=\"Test ${name}\" aria-label=\"Test ${name}\" data-action=\"test-provider\"><i class=\"bi bi-play-circle\" aria-hidden=\"true\"></i></button>`
 				+`</div></div>`;
 	}).join('');
+	populateProviderCategoryFilter(Array.from(container.querySelectorAll('.pm-item')));
 	const hideDisabledFilter=document.getElementById('hideDisabledProviders');
 	if(hideDisabledFilter && !hideDisabledFilter._bound){
 		hideDisabledFilter.addEventListener('change',applyProviderMatrixFilter);
 		hideDisabledFilter._bound=true;
+	}
+	const categoryFilter=document.getElementById('providerCategoryFilter');
+	if(categoryFilter && !categoryFilter._bound){
+		categoryFilter.addEventListener('change',applyProviderMatrixFilter);
+		categoryFilter._bound=true;
 	}
 	applyProviderMatrixFilter();
 	const hidden = document.querySelector('input[name="defaultProviders"]'); if(hidden) hidden.value = defaults.join(',');
