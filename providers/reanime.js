@@ -1,4 +1,5 @@
 const { fetch } = require('../utils/providerFetch');
+const { resolveFlixcloudUrl: resolveFlixcloudUrlShared } = require('./flixcloud');
 /**
  * reanime - Built from src/reanime/
  * Generated: 2026-10-08T18:30:42.209Z
@@ -577,6 +578,22 @@ function parseBytes(val) {
 }
 function extractFlixCloud(embedUrl, referer) {
   return __async(this, null, function* () {
+    try {
+      const shared = yield resolveFlixcloudUrlShared(embedUrl);
+      if (shared && shared.manifestUrl && shared.playlistKey) {
+        return {
+          url: shared.manifestUrl,
+          playlistKey: shared.playlistKey,
+          subtitles: shared.subtitles || [],
+          headers: shared.headers || {
+            "Referer": "https://flixcloud.cc/",
+            "User-Agent": USER_AGENT
+          }
+        };
+      }
+    } catch (error) {
+      console.warn(`[Reanime] Shared FlixCloud resolve failed: ${error.message}`);
+    }
     const pageUrl = normalizeFlixEmbedUrl(embedUrl, referer);
     const origin = getUrlOrigin(pageUrl);
     const response = yield fetch(pageUrl, {
@@ -1218,6 +1235,7 @@ function getStreams(contentId, mediaType = "tv", season = null, episode = null) 
                 server: `${sName}${softsubStr}`,
                 format,
                 headers: extracted.headers,
+                hlsPlaylistKey: extracted.playlistKey || null,
                 provider: "reanime",
                 type: "m3u8",
                 subtitles: extracted.subtitles
@@ -1247,6 +1265,7 @@ function getStreams(contentId, mediaType = "tv", season = null, episode = null) 
                   server: `HD-${i + 1}`,
                   format,
                   headers: extracted.headers,
+                  hlsPlaylistKey: extracted.playlistKey || null,
                   provider: "reanime",
                   type: "m3u8",
                   subtitles: extracted.subtitles

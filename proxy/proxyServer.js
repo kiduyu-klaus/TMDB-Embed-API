@@ -593,7 +593,7 @@ function createFlixcloudRoutes(app, mountPath = '') {
 function processFlixcloudStreams(streams, serverUrl) {
     if (!Array.isArray(streams)) return streams;
     return streams.map(stream => {
-        if (!stream || stream.provider !== 'flixcloud' || !stream.hlsPlaylistKey || !isFlixcloudManifestHost(stream.url)) {
+        if (!stream || !['flixcloud', 'reanime'].includes(stream.provider) || !stream.hlsPlaylistKey || !isFlixcloudManifestHost(stream.url)) {
             return stream;
         }
         const { hlsPlaylistKey, ...rest } = stream;
