@@ -806,6 +806,21 @@ function categoryForType(type) {
   return 'Tv';
 }
 
+const PROVIDER_TIMEOUT_MS = Number(process.env.PROVIDER_TIMEOUT_MS || 10000);
+
+function fetchProviderWithTimeout(prov, params) {
+  let timer;
+  const work = Promise.resolve().then(() => prov.fetch(params));
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error(`Provider timed out after ${PROVIDER_TIMEOUT_MS}ms`);
+      error.code = 'PROVIDER_TIMEOUT';
+      reject(error);
+    }, PROVIDER_TIMEOUT_MS);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
 function sendStreamError(req, res, error) {
   const message = error && error.message ? error.message : 'Failed to fetch streams';
   const { provider = 'aggregate', type, tmdbId } = req.params;
@@ -839,7 +854,7 @@ router.get('/api/streams/:type/:tmdbId', requireStreamToken, async (req,res) => 
       try {
         console.log(`[api] invoking provider ${name} for tmdbId=${tmdbId}`);
         const t0 = Date.now();
-        const r = await prov.fetch({ tmdbId, type, season, episode, imdbId, filters:{ } });
+        const r = await fetchProviderWithTimeout(prov, { tmdbId, type, season, episode, imdbId, filters:{ } });
         providerTimings[name] = Date.now()-t0;
         console.log(`[api] provider ${name} returned ${Array.isArray(r)?r.length:0} streams`);
         return r;
@@ -883,7 +898,7 @@ router.get('/api/streams/:provider/:type/:tmdbId', requireStreamToken, async (re
     const imdbId = prov.name === 'kisskh' ? null : await resolveImdbId(tmdbType, tmdbId);
     if (imdbId) metrics.tmdbToImdbLookups++;
     const t0 = Date.now();
-    let streams = await prov.fetch({ tmdbId, type, season, episode, imdbId, filters:{} });
+    let streams = await fetchProviderWithTimeout(prov, { tmdbId, type, season, episode, imdbId, filters:{} });
     const providerTimings = { [prov.name]: Date.now()-t0 };
     streams = applyFilters(streams, prov.name, config.minQualities, config.excludeCodecs);
     metrics.streamsReturned += streams.length;
