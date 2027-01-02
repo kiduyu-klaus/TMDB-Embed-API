@@ -286,7 +286,7 @@ function processVidlinkResponse(data, title, playbackHeaders = {}) {
             streams.push({ _isPlaylist: true, url: data.stream.playlist, headers: playbackHeaders });
         } else if (data && data.url) {
             streams.push({ name: `Vidlink - ${extractQuality(data)}`, title, url: data.url, quality: extractQuality(data), headers: playbackHeaders });
-        } else if (typeof data === 'object') {
+        } else if (data && typeof data === 'object') {
             const findUrls = (obj) => {
                 for (const [key, value] of Object.entries(obj)) {
                     if (typeof value === 'string' && (value.startsWith('http') || value.includes('.m3u8'))) {
